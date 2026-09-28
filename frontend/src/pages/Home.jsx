@@ -1,9 +1,13 @@
 import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { classesService, instructorsService, blogService } from '../services/api';
+import { useCart } from '../context/CartContext';
 import SafeImage from '../components/SafeImage';
-import { Sparkles, Calendar, Search, ArrowRight, ShieldCheck, Heart, Users, Star, Clock, MapPin, CheckCircle } from 'lucide-react';
+import { Sparkles, Calendar, Search, ArrowRight, ShieldCheck, ShoppingCart, Check, Star, Clock, Heart } from 'lucide-react';
 
 export default function Home({ setActivePage, setSelectedClassId, setSelectedBlogId, onBookClass }) {
+  const navigate = useNavigate();
+  const { addToCart, isInCart } = useCart();
   const [featuredClasses, setFeaturedClasses] = useState([]);
   const [instructors, setInstructors] = useState([]);
   const [recentArticles, setRecentArticles] = useState([]);
@@ -11,16 +15,31 @@ export default function Home({ setActivePage, setSelectedClassId, setSelectedBlo
   const [selectedType, setSelectedType] = useState('All');
 
   useEffect(() => {
-    classesService.getAll().then((data) => setFeaturedClasses(data.slice(0, 3))).catch(console.error);
-    instructorsService.getAll().then((data) => setInstructors(data.slice(0, 3))).catch(console.error);
-    blogService.getAll().then((data) => setRecentArticles(data.slice(0, 3))).catch(console.error);
+    const params = selectedType !== 'All' ? { type: selectedType } : {};
+    classesService.getAll(params)
+      .then((data) => setFeaturedClasses(Array.isArray(data) ? data : []))
+      .catch((err) => { console.error(err); setFeaturedClasses([]); });
+  }, [selectedType]);
+
+  useEffect(() => {
+    instructorsService.getAll()
+      .then((data) => setInstructors(Array.isArray(data) ? data.slice(0, 3) : []))
+      .catch((err) => { console.error(err); setInstructors([]); });
+    blogService.getAll()
+      .then((data) => setRecentArticles(Array.isArray(data) ? data.slice(0, 3) : []))
+      .catch((err) => { console.error(err); setRecentArticles([]); });
   }, []);
 
   const categories = ['All', 'Vinyasa', 'Yin', 'Hatha', 'Ashtanga', 'Meditation'];
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
-    setActivePage('classes');
+    const query = searchQuery.trim();
+    if (query) {
+      navigate(`/classes?search=${encodeURIComponent(query)}`);
+    } else {
+      navigate('/classes');
+    }
   };
 
   return (
@@ -82,7 +101,7 @@ export default function Home({ setActivePage, setSelectedClassId, setSelectedBlo
                   <p className="text-[11px] text-gray-500">Live Studio & Virtual Stream</p>
                 </div>
                 <span className="bg-[#3d5a48] text-white text-[11px] font-bold px-3 py-1 rounded-full">
-                  $22.00
+                  ₹22.00
                 </span>
               </div>
             </div>
@@ -94,31 +113,31 @@ export default function Home({ setActivePage, setSelectedClassId, setSelectedBlo
 
       {/* Class Category Pills Section */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col md:flex-row items-center justify-between gap-4 mb-8">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
           <div>
             <h2 className="text-2xl sm:text-3xl font-serif font-bold text-[#2d4335]">Explore Class Styles</h2>
             <p className="text-xs text-gray-500 mt-1">Discover structured yoga traditions for your mind and body</p>
           </div>
           <button
             onClick={() => setActivePage('classes')}
-            className="text-xs font-semibold text-[#3d5a48] hover:text-[#2d4335] flex items-center gap-1 cursor-pointer"
+            className="text-xs font-semibold text-[#3d5a48] hover:text-[#2d4335] flex items-center gap-1 cursor-pointer self-start sm:self-auto touch-target"
           >
             View Full Schedule <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>
 
-        <div className="flex items-center gap-3 overflow-x-auto pb-2 scrollbar-none">
+        <div className="flex items-center gap-2.5 sm:gap-3 overflow-x-auto pb-2 scrollbar-none">
           {categories.map((cat) => (
             <button
               key={cat}
-              onClick={() => { setSelectedType(cat); setActivePage('classes'); }}
-              className={`px-5 py-2.5 rounded-full text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
+              onClick={() => setSelectedType(cat)}
+              className={`px-4 sm:px-5 py-2 sm:py-2.5 rounded-full text-xs font-semibold whitespace-nowrap transition cursor-pointer touch-target ${
                 selectedType === cat
                   ? 'bg-[#3d5a48] text-white shadow-md'
                   : 'bg-white text-gray-700 border border-[#d8e4dc] hover:bg-[#eef4f0]'
               }`}
             >
-              {cat} Yoga
+              {cat === 'All' ? 'All Styles' : `${cat} Yoga`}
             </button>
           ))}
         </div>
@@ -126,16 +145,24 @@ export default function Home({ setActivePage, setSelectedClassId, setSelectedBlo
 
       {/* Featured Yoga Classes Grid */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center max-w-2xl mx-auto mb-12">
-          <span className="text-xs font-bold uppercase tracking-widest text-[#4a6b5d]">Upcoming Sessions</span>
-          <h2 className="text-3xl font-serif font-bold text-[#2d4335] mt-1">Featured Yoga Classes</h2>
-          <p className="text-xs text-gray-500 mt-2">Reserve your spot in our top-rated upcoming online and studio sessions.</p>
+        <div className="text-center max-w-2xl mx-auto mb-10 sm:mb-12">
+          <span className="text-xs font-bold uppercase tracking-widest text-[#4a6b5d]">
+            {selectedType === 'All' ? 'Upcoming Sessions' : `${selectedType} Yoga Practices`}
+          </span>
+          <h2 className="text-2xl sm:text-3xl font-serif font-bold text-[#2d4335] mt-1">
+            {selectedType === 'All' ? 'Featured Yoga Classes' : `${selectedType} Yoga Classes`}
+          </h2>
+          <p className="text-xs text-gray-500 mt-2">
+            {selectedType === 'All'
+              ? 'Reserve your spot in our top-rated upcoming online and studio sessions.'
+              : `Explore and book available ${selectedType} sessions directly.`}
+          </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
           {featuredClasses.map((cls) => (
-            <div key={cls.id} className="bg-white rounded-2xl overflow-hidden border border-[#e2ece5] shadow-xs hover:shadow-xl transition duration-300 flex flex-col group">
-              <div className="relative h-48 overflow-hidden">
+            <div key={cls.id} className="bg-white rounded-2xl overflow-hidden border border-[#e2ece5] shadow-xs hover:shadow-xl transition duration-300 flex flex-col group hover-elevate">
+              <div className="relative h-44 sm:h-48 overflow-hidden">
                 <SafeImage
                   src={cls.image_url}
                   alt={cls.title}
@@ -144,8 +171,27 @@ export default function Home({ setActivePage, setSelectedClassId, setSelectedBlo
                 <span className="absolute top-3 left-3 bg-white/90 backdrop-blur-xs text-[#3d5a48] text-[11px] font-bold px-2.5 py-1 rounded-md shadow-xs">
                   {cls.class_type}
                 </span>
-                <span className="absolute top-3 right-3 bg-[#3d5a48] text-white text-xs font-bold px-2.5 py-1 rounded-md shadow-xs">
-                  ${parseFloat(cls.price).toFixed(2)}
+                <button
+                  onClick={(e) => { e.stopPropagation(); addToCart(cls); }}
+                  className={`absolute top-3 right-3 px-3 py-1.5 rounded-full font-bold text-xs shadow-md transition cursor-pointer z-10 flex items-center gap-1.5 ${
+                    isInCart(cls.id)
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-white/95 text-[#3d5a48] hover:bg-[#eef4f0] border border-[#cbe4d7]'
+                  }`}
+                  title={isInCart(cls.id) ? "Added to Cart" : "Add Session to Cart"}
+                >
+                  {isInCart(cls.id) ? (
+                    <>
+                      <Check className="w-3.5 h-3.5" /> Added
+                    </>
+                  ) : (
+                    <>
+                      <ShoppingCart className="w-3.5 h-3.5 text-[#3d5a48]" /> + Cart
+                    </>
+                  )}
+                </button>
+                <span className="absolute bottom-3 right-3 bg-[#3d5a48] text-white text-xs font-bold px-2.5 py-1 rounded-md shadow-xs">
+                  ₹{parseFloat(cls.price).toFixed(2)}
                 </span>
               </div>
 
@@ -155,7 +201,10 @@ export default function Home({ setActivePage, setSelectedClassId, setSelectedBlo
                     <span className="flex items-center gap-1"><Clock className="w-3.5 h-3.5 text-[#3d5a48]" /> {cls.duration_minutes} mins</span>
                     <span className="bg-[#eef4f0] text-[#3d5a48] px-2 py-0.5 rounded font-medium">{cls.level}</span>
                   </div>
-                  <h3 className="text-base font-serif font-bold text-[#2d4335] line-clamp-1 group-hover:text-[#4a6b5d] transition">
+                  <h3
+                    onClick={() => { setSelectedClassId(cls.id); setActivePage('classDetail'); }}
+                    className="text-base font-serif font-bold text-[#2d4335] line-clamp-1 group-hover:text-[#4a6b5d] transition cursor-pointer"
+                  >
                     {cls.title}
                   </h3>
                   <p className="text-xs text-gray-500 line-clamp-2 mt-1.5 leading-relaxed">
@@ -164,18 +213,18 @@ export default function Home({ setActivePage, setSelectedClassId, setSelectedBlo
                 </div>
 
                 <div className="border-t border-[#f0f4f1] pt-3 flex items-center justify-between">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
                     <SafeImage
                       src={cls.instructor_detail?.profile_image}
                       alt={cls.instructor_detail?.full_name}
                       isAvatar={true}
-                      className="w-7 h-7 rounded-full object-cover border border-[#3d5a48]"
+                      className="w-7 h-7 rounded-full object-cover border border-[#3d5a48] shrink-0"
                     />
-                    <span className="text-xs font-semibold text-gray-700">{cls.instructor_detail?.full_name || 'Instructor'}</span>
+                    <span className="text-xs font-semibold text-gray-700 truncate">{cls.instructor_detail?.full_name || 'Instructor'}</span>
                   </div>
                   <button
                     onClick={() => onBookClass(cls)}
-                    className="px-3.5 py-1.5 bg-[#3d5a48] hover:bg-[#2d4335] text-white text-xs font-semibold rounded-lg transition cursor-pointer shadow-xs"
+                    className="px-3.5 py-1.5 bg-[#3d5a48] hover:bg-[#2d4335] text-white text-xs font-semibold rounded-lg transition cursor-pointer shadow-xs shrink-0"
                   >
                     Book Now
                   </button>
@@ -187,32 +236,40 @@ export default function Home({ setActivePage, setSelectedClassId, setSelectedBlo
       </section>
 
       {/* Instructor Highlights */}
-      <section className="bg-[#f4f7f5] py-16 border-y border-[#e2ece5]">
+      <section className="bg-[#f4f7f5] py-12 sm:py-16 border-y border-[#e2ece5]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-2xl mx-auto mb-12">
+          <div className="text-center max-w-2xl mx-auto mb-10 sm:mb-12">
             <span className="text-xs font-bold uppercase tracking-widest text-[#4a6b5d]">Expert Masters</span>
-            <h2 className="text-3xl font-serif font-bold text-[#2d4335] mt-1">Meet Our Dedicated Instructors</h2>
+            <h2 className="text-2xl sm:text-3xl font-serif font-bold text-[#2d4335] mt-1">Meet Our Dedicated Instructors</h2>
             <p className="text-xs text-gray-500 mt-2">Certified practitioners with years of experience guiding students toward physical and mental harmony.</p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
             {instructors.map((inst) => (
-              <div key={inst.id} className="bg-white rounded-2xl p-6 text-center border border-[#e2ece5] shadow-xs hover:shadow-md transition">
-                <SafeImage
-                  src={inst.profile_image}
-                  alt={inst.full_name}
-                  isAvatar={true}
-                  className="w-24 h-24 rounded-full object-cover mx-auto mb-4 border-2 border-[#3d5a48]"
-                />
-                <h3 className="text-lg font-serif font-bold text-[#2d4335]">{inst.full_name}</h3>
-                <p className="text-xs font-semibold text-[#4a6b5d] mt-0.5">{inst.expertise}</p>
-                <div className="flex items-center justify-center gap-1 text-amber-500 text-xs font-bold my-2">
-                  <Star className="w-4 h-4 fill-amber-400" /> {inst.rating} / 5.0 ({inst.experience_years}+ Yrs Exp)
+              <div key={inst.id} className="bg-white rounded-3xl p-6 text-center border border-[#e2ece5] shadow-xs hover:shadow-xl transition duration-300 flex flex-col justify-between group hover-elevate">
+                <div className="space-y-3">
+                  <div className="relative inline-block">
+                    <SafeImage
+                      src={inst.profile_image}
+                      alt={inst.full_name}
+                      isAvatar={true}
+                      className="w-24 h-24 rounded-full object-cover mx-auto border-4 border-[#3d5a48] shadow-md group-hover:scale-105 transition duration-500"
+                    />
+                    <span className="absolute bottom-0 right-0 bg-[#e2c08d] text-[#2d4335] text-[10px] font-bold px-2 py-0.5 rounded-full shadow-xs">
+                      {inst.experience_years}+ Yrs
+                    </span>
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-serif font-bold text-[#2d4335]">{inst.full_name}</h3>
+                    <span className="inline-block bg-[#eef4f0] text-[#3d5a48] text-[11px] font-semibold px-2.5 py-0.5 rounded-full mt-1">
+                      {inst.expertise}
+                    </span>
+                  </div>
+                  <p className="text-xs text-gray-500 line-clamp-3 leading-relaxed px-2">{inst.bio}</p>
                 </div>
-                <p className="text-xs text-gray-500 line-clamp-3 leading-relaxed mt-2">{inst.bio}</p>
                 <button
                   onClick={() => setActivePage('instructors')}
-                  className="mt-4 px-4 py-2 border border-[#3d5a48] text-[#3d5a48] hover:bg-[#3d5a48] hover:text-white rounded-xl text-xs font-semibold transition cursor-pointer"
+                  className="mt-5 w-full py-2.5 border border-[#3d5a48] text-[#3d5a48] hover:bg-[#3d5a48] hover:text-white rounded-xl text-xs font-semibold transition cursor-pointer shadow-xs touch-target"
                 >
                   View Profile & Classes
                 </button>
@@ -224,25 +281,25 @@ export default function Home({ setActivePage, setSelectedClassId, setSelectedBlo
 
       {/* Latest Blog Preview */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between mb-8">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
           <div>
             <h2 className="text-2xl sm:text-3xl font-serif font-bold text-[#2d4335]">Latest Wellness Insights</h2>
             <p className="text-xs text-gray-500 mt-1">Articles on pranayama, posture alignment, and holistic health</p>
           </div>
           <button
             onClick={() => setActivePage('blog')}
-            className="text-xs font-semibold text-[#3d5a48] hover:text-[#2d4335] flex items-center gap-1 cursor-pointer"
+            className="text-xs font-semibold text-[#3d5a48] hover:text-[#2d4335] flex items-center gap-1 cursor-pointer self-start sm:self-auto touch-target"
           >
             Read All Articles <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
           {recentArticles.map((art) => (
             <div
               key={art.id}
               onClick={() => { setSelectedBlogId(art.id); setActivePage('blogDetail'); }}
-              className="bg-white rounded-2xl overflow-hidden border border-[#e2ece5] shadow-xs hover:shadow-lg transition cursor-pointer group"
+              className="bg-white rounded-2xl overflow-hidden border border-[#e2ece5] shadow-xs hover:shadow-lg transition cursor-pointer group hover-elevate"
             >
               <div className="h-44 overflow-hidden">
                 <SafeImage

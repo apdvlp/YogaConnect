@@ -1,6 +1,6 @@
 from rest_framework import serializers
 from django.contrib.auth import get_user_model
-from .models import Instructor, YogaClass, Booking, BlogPost, BlogComment, Payment
+from .models import Instructor, YogaClass, Booking, BlogPost, BlogComment, Payment, Wishlist, ContactMessage
 
 User = get_user_model()
 
@@ -67,10 +67,16 @@ class YogaClassSerializer(serializers.ModelSerializer):
 class BookingSerializer(serializers.ModelSerializer):
     user_detail = UserSerializer(source='user', read_only=True)
     class_detail = YogaClassSerializer(source='yoga_class', read_only=True)
+    yoga_class_detail = YogaClassSerializer(source='yoga_class', read_only=True)
+    course_title = serializers.CharField(source='yoga_class.title', read_only=True)
 
     class Meta:
         model = Booking
-        fields = ['id', 'user', 'user_detail', 'yoga_class', 'class_detail', 'booked_at', 'status', 'payment_status', 'amount_paid']
+        fields = [
+            'id', 'user', 'user_detail', 'yoga_class', 'class_detail',
+            'yoga_class_detail', 'course_title', 'booked_at', 'status',
+            'payment_status', 'amount_paid'
+        ]
         read_only_fields = ['id', 'booked_at']
 
 
@@ -100,8 +106,42 @@ class BlogPostSerializer(serializers.ModelSerializer):
 class PaymentSerializer(serializers.ModelSerializer):
     user_detail = UserSerializer(source='user', read_only=True)
     booking_detail = BookingSerializer(source='booking', read_only=True)
+    course_title = serializers.SerializerMethodField()
+    yoga_class_detail = serializers.SerializerMethodField()
 
     class Meta:
         model = Payment
-        fields = ['id', 'user', 'user_detail', 'booking', 'booking_detail', 'amount', 'currency', 'payment_method', 'transaction_id', 'status', 'created_at']
+        fields = [
+            'id', 'user', 'user_detail', 'booking', 'booking_detail',
+            'course_title', 'yoga_class_detail', 'amount', 'currency',
+            'payment_method', 'transaction_id', 'status', 'created_at'
+        ]
         read_only_fields = ['id', 'created_at']
+
+    def get_course_title(self, obj):
+        if obj.booking and obj.booking.yoga_class:
+            return obj.booking.yoga_class.title
+        return getattr(obj, '_cached_course_title', 'Yoga Course')
+
+    def get_yoga_class_detail(self, obj):
+        if obj.booking and obj.booking.yoga_class:
+            return YogaClassSerializer(obj.booking.yoga_class).data
+        return None
+
+
+class WishlistSerializer(serializers.ModelSerializer):
+    class_detail = YogaClassSerializer(source='yoga_class', read_only=True)
+
+    class Meta:
+        model = Wishlist
+        fields = ['id', 'user', 'yoga_class', 'class_detail', 'created_at']
+        read_only_fields = ['id', 'created_at']
+
+
+class ContactMessageSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ContactMessage
+        fields = ['id', 'name', 'email', 'phone', 'topic', 'subject', 'message', 'is_resolved', 'created_at']
+        read_only_fields = ['id', 'created_at']
+
+

@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:admin": "vite --port 5174",
     "build": "vite build",
     "lint": "oxlint",
     "preview": "vite preview"
@@ -16,6 +17,7 @@
     "lucide-react": "^1.33.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
+    "react-router-dom": "^7.18.3",
     "tailwind-merge": "^3.6.0"
   },
   "devDependencies": {

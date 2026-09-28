@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { authService } from '../services/api';
-import { User, Phone, Mail, FileText, CheckCircle2, Shield } from 'lucide-react';
+import { CheckCircle2, Upload, X } from 'lucide-react';
+import defaultAvatar from '../assets/default-avatar.png';
 
 export default function Profile() {
-  const { user, setUser } = useAuth();
+  const { user, setUser, defaultAvatar: ctxDefaultAvatar } = useAuth();
   const [firstName, setFirstName] = useState(user?.first_name || '');
   const [lastName, setLastName] = useState(user?.last_name || '');
   const [email, setEmail] = useState(user?.email || '');
@@ -12,13 +13,22 @@ export default function Profile() {
   const [bio, setBio] = useState(user?.bio || '');
   const [avatarUrl, setAvatarUrl] = useState(user?.avatar_url || '');
 
+  const activeAvatar = avatarUrl || ctxDefaultAvatar || defaultAvatar;
+
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setSaving(true);
     setMessage('');
+
+    const validateEmail = (str) => /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(String(str).trim().toLowerCase());
+    if (email && !validateEmail(email)) {
+      setMessage('⚠️ Please enter a valid email address (e.g. name@example.com).');
+      return;
+    }
+
+    setSaving(true);
     try {
       const updated = await authService.updateProfile({
         first_name: firstName,
@@ -43,7 +53,7 @@ export default function Profile() {
       <div className="bg-white rounded-3xl p-8 border border-[#e2ece5] shadow-xs space-y-6">
         <div className="flex items-center gap-4 border-b border-[#e2ece5] pb-6">
           <img
-            src={avatarUrl || 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=200'}
+            src={activeAvatar}
             alt={firstName}
             className="w-20 h-20 rounded-full object-cover border-2 border-[#3d5a48]"
           />
@@ -107,13 +117,45 @@ export default function Profile() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-gray-700 mb-1">Avatar Image URL</label>
-            <input
-              type="text"
-              value={avatarUrl}
-              onChange={(e) => setAvatarUrl(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-[#3d5a48]"
-            />
+            <div className="flex items-center justify-between mb-1">
+              <label className="block text-xs font-medium text-gray-700">
+                Avatar Image <span className="text-gray-400 font-normal">(Optional)</span>
+              </label>
+              {avatarUrl && (
+                <button
+                  type="button"
+                  onClick={() => setAvatarUrl('')}
+                  className="text-[11px] text-rose-600 hover:underline cursor-pointer flex items-center gap-0.5"
+                >
+                  <X className="w-3 h-3" /> Reset to Default Silhouette
+                </button>
+              )}
+            </div>
+            <div className="flex items-center gap-3 bg-gray-50 p-2.5 border border-gray-300 rounded-xl">
+              <img
+                src={activeAvatar}
+                alt="Profile Avatar"
+                className="w-10 h-10 rounded-full object-cover border border-[#3d5a48] shrink-0 shadow-2xs"
+              />
+              <div className="flex-1">
+                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#eef4f0] hover:bg-[#dce9df] text-[#2d4335] text-[11px] font-bold rounded-lg border border-[#c4dacb] cursor-pointer transition shrink-0">
+                  <Upload className="w-3.5 h-3.5 text-[#3d5a48]" /> Upload from Device
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) {
+                        const reader = new FileReader();
+                        reader.onloadend = () => setAvatarUrl(reader.result);
+                        reader.readAsDataURL(file);
+                      }
+                    }}
+                  />
+                </label>
+              </div>
+            </div>
           </div>
 
           <div>

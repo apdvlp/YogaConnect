@@ -1,6 +1,8 @@
 import axios from 'axios';
 
-const API_BASE_URL = 'http://127.0.0.1:8000/api';
+const API_BASE_URL = typeof window !== 'undefined'
+  ? `http://${window.location.hostname}:8000/api`
+  : 'http://127.0.0.1:8000/api';
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -107,6 +109,14 @@ export const paymentsService = {
     const response = await api.get('/payments/');
     return response.data;
   },
+  create: async (paymentData) => {
+    const response = await api.post('/payments/', paymentData);
+    return response.data;
+  },
+  delete: async (id) => {
+    const response = await api.delete(`/payments/${id}/`);
+    return response.data;
+  },
   razorpayCreateOrder: async (classId) => {
     const response = await api.post('/payments/razorpay/create-order/', { class_id: classId });
     return response.data;
@@ -157,6 +167,36 @@ export const adminService = {
     const response = await api.put(`/users/${userId}/`, { role });
     return response.data;
   },
+};
+
+export const wishlistService = {
+  getAll: async () => {
+    const response = await api.get('/wishlist/');
+    return response.data;
+  },
+  toggle: async (classId) => {
+    const response = await api.post('/wishlist/', { class_id: classId });
+    return response.data;
+  },
+};
+
+export const contactService = {
+  sendMessage: async (data) => {
+    const response = await api.post('/contact/', data);
+    return response.data;
+  },
+  getAll: async () => {
+    const response = await api.get('/contact/');
+    return response.data;
+  },
+  updateStatus: async (id, is_resolved) => {
+    const response = await api.put(`/contact/${id}/`, { is_resolved });
+    return response.data;
+  },
+  deleteMessage: async (id) => {
+    const response = await api.delete(`/contact/${id}/`);
+    return response.data;
+  }
 };
 
 export default api;

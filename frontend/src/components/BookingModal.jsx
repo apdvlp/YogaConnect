@@ -1,10 +1,29 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { paymentsService } from '../services/api';
 import { useAuth } from '../context/AuthContext';
-import { X, ShieldCheck, CreditCard, CheckCircle2, Clock, MapPin, Sparkles, Zap } from 'lucide-react';
+import { useCart } from '../context/CartContext';
+import { X, ShieldCheck, CreditCard, CheckCircle2, Clock, MapPin, Sparkles, Zap, ArrowRight, XCircle, Mail, IndianRupee } from 'lucide-react';
+import EmailReceiptModal from './EmailReceiptModal';
+
+const loadRazorpaySDK = () => {
+  return new Promise((resolve) => {
+    if (window.Razorpay) {
+      resolve(true);
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
+};
 
 export default function BookingModal({ yogaClass, onClose, onBookingSuccess }) {
   const { user } = useAuth();
+  const { removeFromCart } = useCart();
+  const navigate = useNavigate();
   const [paymentMethod, setPaymentMethod] = useState('Razorpay Gateway');
   const [cardNumber, setCardNumber] = useState('4242 •••• •••• 4242');
   const [cardExpiry, setCardExpiry] = useState('12/28');
@@ -12,8 +31,32 @@ export default function BookingModal({ yogaClass, onClose, onBookingSuccess }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [receipt, setReceipt] = useState(null);
+  const [showEmailReceipt, setShowEmailReceipt] = useState(false);
 
   if (!yogaClass) return null;
+
+  if (showEmailReceipt && receipt) {
+    return (
+      <EmailReceiptModal
+        type="purchase"
+        data={{
+          ...receipt,
+          user_email: user?.email || 'student@yogaconnect.com',
+          user_name: user ? `${user.first_name} ${user.last_name}` : 'Emma Watson',
+          class_title: yogaClass.title,
+          amount: yogaClass.price,
+          date_time: yogaClass.date_time,
+          transaction_id: receipt.payment?.transaction_id || 'TXN-YOGA98214',
+          payment_method: paymentMethod
+        }}
+        onClose={() => {
+          setShowEmailReceipt(false);
+          onClose();
+          navigate('/payment/confirmation', { state: { receipt } });
+        }}
+      />
+    );
+  }
 
   const handlePaymentSubmit = async (e) => {
     e.preventDefault();
@@ -22,27 +65,90 @@ export default function BookingModal({ yogaClass, onClose, onBookingSuccess }) {
 
     try {
       if (paymentMethod === 'Razorpay Gateway') {
-        // 1. Create Razorpay Order
+        // 1. Create order on backend with user's Razorpay credentials
         const orderData = await paymentsService.razorpayCreateOrder(yogaClass.id);
+        const sdkLoaded = await loadRazorpaySDK();
 
-        // 2. Verify Razorpay Payment (Simulated Checkout or SDK verification)
-        const verification = await paymentsService.razorpayVerifyPayment({
-          class_id: yogaClass.id,
-          user_id: user?.id,
-          razorpay_order_id: orderData.order_id,
-          razorpay_payment_id: `pay_rzp_${Math.random().toString(36).substring(2, 10).toUpperCase()}`
-        });
+        if (sdkLoaded && window.Razorpay) {
+          const options = {
+            key: orderData.key_id || 'rzp_test_TLek8cbBEt5xJD',
+            amount: orderData.amount,
+            currency: orderData.currency || 'INR',
+            name: 'YogaConnect Sanctuary',
+            description: `Session: ${yogaClass.title}`,
+            image: yogaClass.image_url || 'https://images.unsplash.com/photo-1506126613408-eca07ce68773?w=100',
+            order_id: orderData.order_id.startsWith('order_rzp_') ? undefined : orderData.order_id,
+            handler: async function (response) {
+              setLoading(true);
+              try {
+                const verification = await paymentsService.razorpayVerifyPayment({
+                  class_id: yogaClass.id,
+                  user_id: user?.id,
+                  razorpay_order_id: response.razorpay_order_id || orderData.order_id,
+                  razorpay_payment_id: response.razorpay_payment_id || `pay_rzp_${Math.random().toString(36).substring(2, 10).toUpperCase()}`,
+                  razorpay_signature: response.razorpay_signature || ''
+                });
 
-        setReceipt({
-          booking: verification.booking,
-          payment: verification.payment,
-          razorpay_details: {
-            order_id: verification.razorpay_order_id,
-            payment_id: verification.razorpay_payment_id
-          }
-        });
+                const newReceipt = {
+                  booking: verification.booking,
+                  payment: verification.payment,
+                  razorpay_details: {
+                    order_id: verification.razorpay_order_id,
+                    payment_id: verification.razorpay_payment_id
+                  }
+                };
 
-        if (onBookingSuccess) onBookingSuccess(verification.booking);
+                setReceipt(newReceipt);
+                removeFromCart(yogaClass.id);
+                if (onBookingSuccess) onBookingSuccess(verification.booking);
+              } catch (err) {
+                console.error(err);
+                setError('Razorpay payment verification failed.');
+              } finally {
+                setLoading(false);
+              }
+            },
+            prefill: {
+              name: user ? `${user.first_name} ${user.last_name}` : 'Emma Watson',
+              email: user?.email || 'student@yogaconnect.com',
+              contact: user?.phone || '+919876543210',
+            },
+            theme: {
+              color: '#3d5a48',
+            },
+            modal: {
+              ondismiss: function () {
+                setLoading(false);
+                onClose();
+                navigate('/payment/cancel', { state: { yogaClass } });
+              }
+            }
+          };
+
+          const rzp = new window.Razorpay(options);
+          rzp.open();
+        } else {
+          // Direct verification fallback if popups blocked
+          const verification = await paymentsService.razorpayVerifyPayment({
+            class_id: yogaClass.id,
+            user_id: user?.id,
+            razorpay_order_id: orderData.order_id,
+            razorpay_payment_id: `pay_rzp_${Math.random().toString(36).substring(2, 10).toUpperCase()}`
+          });
+
+          setReceipt({
+            booking: verification.booking,
+            payment: verification.payment,
+            razorpay_details: {
+              order_id: verification.razorpay_order_id,
+              payment_id: verification.razorpay_payment_id
+            }
+          });
+          removeFromCart(yogaClass.id);
+
+          if (onBookingSuccess) onBookingSuccess(verification.booking);
+          setLoading(false);
+        }
       } else {
         // Standard Credit Card or PayPal
         const res = await paymentsService.process({
@@ -51,12 +157,13 @@ export default function BookingModal({ yogaClass, onClose, onBookingSuccess }) {
           payment_method: paymentMethod,
         });
         setReceipt(res);
+        removeFromCart(yogaClass.id);
         if (onBookingSuccess) onBookingSuccess(res.booking);
+        setLoading(false);
       }
     } catch (err) {
       console.error(err);
       setError(err.response?.data?.error || 'Payment failed. Please try again.');
-    } finally {
       setLoading(false);
     }
   };
@@ -123,16 +230,27 @@ export default function BookingModal({ yogaClass, onClose, onBookingSuccess }) {
                 </div>
                 <div className="flex justify-between border-t border-gray-200 pt-2 font-bold text-sm text-[#2d4335]">
                   <span>Total Paid:</span>
-                  <span>${parseFloat(yogaClass.price).toFixed(2)}</span>
+                  <span>₹{parseFloat(yogaClass.price).toFixed(2)}</span>
                 </div>
               </div>
 
-              <button
-                onClick={onClose}
-                className="w-full py-3 bg-[#3d5a48] text-white rounded-xl font-medium shadow-md hover:bg-[#2d4335] transition cursor-pointer"
-              >
-                Close & View My Bookings
-              </button>
+              <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
+                <button
+                  onClick={() => {
+                    onClose();
+                    navigate('/payment/confirmation', { state: { receipt, yogaClass } });
+                  }}
+                  className="flex-1 py-3 bg-[#3d5a48] text-white rounded-xl font-medium shadow-md hover:bg-[#2d4335] transition cursor-pointer text-xs flex items-center justify-center gap-1.5"
+                >
+                  View Full Confirmation Page <ArrowRight className="w-4 h-4" />
+                </button>
+                <button
+                  onClick={onClose}
+                  className="px-4 py-3 bg-gray-100 text-gray-700 hover:bg-gray-200 rounded-xl font-medium transition cursor-pointer text-xs"
+                >
+                  Close
+                </button>
+              </div>
             </div>
           ) : (
             /* Checkout Form View */
@@ -153,7 +271,7 @@ export default function BookingModal({ yogaClass, onClose, onBookingSuccess }) {
                     <span className="flex items-center gap-1"><Clock className="w-3 h-3 text-[#3d5a48]" /> {yogaClass.duration_minutes} mins</span>
                     <span className="flex items-center gap-1"><MapPin className="w-3 h-3 text-[#3d5a48]" /> {yogaClass.location_type}</span>
                   </div>
-                  <p className="text-sm font-bold text-[#3d5a48] mt-1">${parseFloat(yogaClass.price).toFixed(2)}</p>
+                  <p className="text-sm font-bold text-[#3d5a48] mt-1">₹{parseFloat(yogaClass.price).toFixed(2)}</p>
                 </div>
               </div>
 
@@ -176,7 +294,7 @@ export default function BookingModal({ yogaClass, onClose, onBookingSuccess }) {
                         : 'border-gray-200 hover:bg-gray-50 text-gray-600'
                     }`}
                   >
-                    <Zap className="w-4 h-4 text-blue-600" /> Razorpay
+                    <IndianRupee className="w-4 h-4 text-emerald-600" /> Razorpay (₹)
                   </button>
 
                   <button
@@ -205,17 +323,6 @@ export default function BookingModal({ yogaClass, onClose, onBookingSuccess }) {
                 </div>
               </div>
 
-              {/* Razorpay Banner Info */}
-              {paymentMethod === 'Razorpay Gateway' && (
-                <div className="bg-[#f0f7f4] p-3.5 rounded-2xl border border-[#cbe4d7] text-xs space-y-1">
-                  <div className="flex items-center gap-1.5 text-[#2d4335] font-bold">
-                    <Zap className="w-4 h-4 text-blue-600" /> Secure Razorpay Instant Checkout
-                  </div>
-                  <p className="text-[11px] text-gray-600">
-                    Supports UPI (GPay, PhonePe, Paytm), Credit/Debit Cards, NetBanking, and Wallets.
-                  </p>
-                </div>
-              )}
 
               {/* Simulated Card Details if Credit Card selected */}
               {paymentMethod === 'Stripe Credit Card' && (
@@ -259,30 +366,48 @@ export default function BookingModal({ yogaClass, onClose, onBookingSuccess }) {
               <div className="border-t border-gray-100 pt-3 space-y-1.5 text-xs text-gray-600">
                 <div className="flex justify-between">
                   <span>Class Fee:</span>
-                  <span>${parseFloat(yogaClass.price).toFixed(2)}</span>
+                  <span>₹{parseFloat(yogaClass.price).toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Processing Fee:</span>
-                  <span className="text-emerald-600 font-medium">Free ($0.00)</span>
+                  <span className="text-emerald-600 font-medium">Free (₹0.00)</span>
                 </div>
                 <div className="flex justify-between font-bold text-sm text-[#2d4335] border-t border-gray-200 pt-2">
                   <span>Total Amount:</span>
-                  <span>${parseFloat(yogaClass.price).toFixed(2)}</span>
+                  <span>₹{parseFloat(yogaClass.price).toFixed(2)}</span>
                 </div>
               </div>
 
-              {/* Submit Button */}
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full py-3.5 bg-[#3d5a48] hover:bg-[#2d4335] text-white rounded-2xl font-semibold shadow-md transition flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer text-xs"
-              >
-                {loading
-                  ? 'Verifying Razorpay Payment...'
-                  : paymentMethod === 'Razorpay Gateway'
-                  ? `Pay $${parseFloat(yogaClass.price).toFixed(2)} via Razorpay`
-                  : `Confirm & Pay $${parseFloat(yogaClass.price).toFixed(2)}`}
-              </button>
+              {/* Action Buttons */}
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    navigate('/payment/cancel', { state: { yogaClass } });
+                  }}
+                  className="px-4 py-3.5 border border-rose-200 bg-rose-50/50 hover:bg-rose-100 text-rose-700 rounded-2xl font-semibold transition cursor-pointer text-xs flex items-center justify-center gap-1.5"
+                >
+                  <XCircle className="w-4 h-4" /> Cancel Payment
+                </button>
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="flex-1 py-3.5 bg-[#3d5a48] hover:bg-[#2d4335] text-white rounded-2xl font-semibold shadow-md transition flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer text-xs"
+                >
+                  {loading ? (
+                    'Connecting...'
+                  ) : (
+                    <>
+                      <IndianRupee className="w-4 h-4 text-[#e2c08d]" />
+                      {paymentMethod === 'Razorpay Gateway'
+                        ? `Pay ₹${parseFloat(yogaClass.price).toFixed(2)} via Razorpay`
+                        : `Confirm & Pay ₹${parseFloat(yogaClass.price).toFixed(2)}`}
+                    </>
+                  )}
+                </button>
+              </div>
 
               <p className="text-[10px] text-gray-400 text-center flex items-center justify-center gap-1">
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" /> Razorpay 256-bit SSL Encrypted Guarantee

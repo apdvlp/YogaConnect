@@ -1,13 +1,19 @@
 import React, { useState, useEffect } from 'react';
+import { useParams, Link } from 'react-router-dom';
 import { classesService } from '../services/api';
-import { ArrowLeft, Clock, MapPin, User, Calendar, ShieldCheck, Star, CheckCircle, Sparkles } from 'lucide-react';
+import { useCart } from '../context/CartContext';
+import { ArrowLeft, Clock, MapPin, Calendar, Star, Sparkles, ShoppingCart, Check } from 'lucide-react';
 
-export default function ClassDetail({ classId, setActivePage, onBookClass }) {
+export default function ClassDetail({ classId: propClassId, setActivePage, onBookClass }) {
+  const { id } = useParams();
+  const classId = propClassId || id;
+  const { addToCart, isInCart } = useCart();
   const [yogaClass, setYogaClass] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     if (classId) {
+      setLoading(true);
       classesService.getById(classId)
         .then(setYogaClass)
         .catch(console.error)
@@ -23,24 +29,25 @@ export default function ClassDetail({ classId, setActivePage, onBookClass }) {
     return (
       <div className="max-w-3xl mx-auto px-4 py-16 text-center">
         <p className="text-sm font-semibold text-gray-700">Class detail not found.</p>
-        <button
-          onClick={() => setActivePage('classes')}
-          className="mt-4 px-4 py-2 bg-[#3d5a48] text-white rounded-xl text-xs cursor-pointer"
+        <Link
+          to="/classes"
+          className="mt-4 inline-block px-4 py-2 bg-[#3d5a48] text-white rounded-xl text-xs cursor-pointer"
         >
           Back to Class Schedule
-        </button>
+        </Link>
       </div>
     );
   }
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
-      <button
-        onClick={() => setActivePage('classes')}
+      <Link
+        to="/classes"
         className="inline-flex items-center gap-2 text-xs font-semibold text-[#3d5a48] hover:text-[#2d4335] transition cursor-pointer"
       >
+
         <ArrowLeft className="w-4 h-4" /> Back to All Classes
-      </button>
+      </Link>
 
       {/* Main Detail Header Card */}
       <div className="bg-white rounded-3xl overflow-hidden border border-[#e2ece5] shadow-sm grid grid-cols-1 md:grid-cols-12 gap-0">
@@ -68,7 +75,7 @@ export default function ClassDetail({ classId, setActivePage, onBookClass }) {
             </div>
 
             <h1 className="text-2xl sm:text-3xl font-serif font-bold text-[#2d4335]">{yogaClass.title}</h1>
-            <p className="text-2xl font-bold text-[#3d5a48] mt-2">${parseFloat(yogaClass.price).toFixed(2)}</p>
+            <p className="text-2xl font-bold text-[#3d5a48] mt-2">₹{parseFloat(yogaClass.price).toFixed(2)}</p>
           </div>
 
           <div className="bg-[#f8faf9] rounded-2xl p-4 border border-[#e2ece5] space-y-2.5 text-xs">
@@ -82,12 +89,32 @@ export default function ClassDetail({ classId, setActivePage, onBookClass }) {
             </div>
           </div>
 
-          <button
-            onClick={() => onBookClass(yogaClass)}
-            className="w-full py-3.5 bg-[#3d5a48] hover:bg-[#2d4335] text-white rounded-2xl font-semibold shadow-md transition flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <Sparkles className="w-4 h-4 text-[#e2c08d]" /> Book This Class Now
-          </button>
+          <div className="flex flex-col sm:flex-row items-center gap-3">
+            <button
+              onClick={() => addToCart(yogaClass)}
+              className={`flex-1 w-full py-3.5 px-4 rounded-2xl font-semibold border transition cursor-pointer flex items-center justify-center gap-2 ${
+                isInCart(yogaClass.id)
+                  ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
+                  : 'bg-[#eef4f0] text-[#3d5a48] border-[#cbe4d7] hover:bg-[#e1ece4]'
+              }`}
+            >
+              {isInCart(yogaClass.id) ? (
+                <>
+                  <Check className="w-4 h-4 text-emerald-700" /> Added to Cart
+                </>
+              ) : (
+                <>
+                  <ShoppingCart className="w-4 h-4 text-[#3d5a48]" /> Add to Cart
+                </>
+              )}
+            </button>
+            <button
+              onClick={() => onBookClass(yogaClass)}
+              className="flex-1 w-full py-3.5 bg-[#3d5a48] hover:bg-[#2d4335] text-white rounded-2xl font-semibold shadow-md transition flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Sparkles className="w-4 h-4 text-[#e2c08d]" /> Book Class Now
+            </button>
+          </div>
         </div>
       </div>
 

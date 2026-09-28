@@ -1,17 +1,18 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { useParams, Link } from 'react-router-dom';
 import { blogService } from '../services/api';
-import { useAuth } from '../context/AuthContext';
-import { ArrowLeft, Calendar, MessageSquare, User, Send, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, Calendar, MessageSquare, Send } from 'lucide-react';
 
-export default function BlogDetail({ blogId, setActivePage }) {
-  const { user } = useAuth();
+export default function BlogDetail({ blogId: propBlogId, setActivePage }) {
+  const { id } = useParams();
+  const blogId = propBlogId || id;
   const [post, setPost] = useState(null);
   const [comments, setComments] = useState([]);
   const [newComment, setNewComment] = useState('');
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
-  const fetchPostAndComments = async () => {
+  const fetchPostAndComments = useCallback(async () => {
     setLoading(true);
     try {
       const pData = await blogService.getById(blogId);
@@ -22,13 +23,13 @@ export default function BlogDetail({ blogId, setActivePage }) {
     } finally {
       setLoading(false);
     }
-  };
+  }, [blogId]);
 
   useEffect(() => {
     if (blogId) {
       fetchPostAndComments();
     }
-  }, [blogId]);
+  }, [blogId, fetchPostAndComments]);
 
   const handleAddComment = async (e) => {
     e.preventDefault();
@@ -54,21 +55,22 @@ export default function BlogDetail({ blogId, setActivePage }) {
     return (
       <div className="max-w-3xl mx-auto px-4 py-16 text-center">
         <p className="text-sm font-semibold text-gray-700">Blog article not found.</p>
-        <button onClick={() => setActivePage('blog')} className="mt-4 px-4 py-2 bg-[#3d5a48] text-white text-xs rounded-xl">
+        <Link to="/blog" className="mt-4 inline-block px-4 py-2 bg-[#3d5a48] text-white text-xs rounded-xl">
           Back to Articles
-        </button>
+        </Link>
       </div>
     );
   }
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
-      <button
-        onClick={() => setActivePage('blog')}
+      <Link
+        to="/blog"
         className="inline-flex items-center gap-2 text-xs font-semibold text-[#3d5a48] hover:text-[#2d4335] transition cursor-pointer"
       >
         <ArrowLeft className="w-4 h-4" /> Back to Journal Articles
-      </button>
+      </Link>
+
 
       {/* Article Container */}
       <article className="bg-white rounded-3xl overflow-hidden border border-[#e2ece5] shadow-xs p-6 sm:p-10 space-y-6">

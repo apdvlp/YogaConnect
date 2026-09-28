@@ -20,12 +20,18 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-#v@m(54$cq6)r^zph(b4lv=)=&xrgnmkeltprholhp58c&l9in'
+SECRET_KEY = 'dev-secret-please-change-yogaconnect-sanctuary-key-secure-64-bytes!'
+
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
 ALLOWED_HOSTS = ['*']
+
+# Razorpay Payment Gateway Configuration
+RAZORPAY_KEY_ID = 'rzp_test_TLek8cbBEt5xJD'
+RAZORPAY_KEY_SECRET = 'JGYJ2iqnrsgwkPzfVj9NR10X'
+
 
 # Application definition
 
@@ -54,6 +60,8 @@ MIDDLEWARE = [
 
 CORS_ALLOW_ALL_ORIGINS = True
 CORS_ALLOW_CREDENTIALS = True
+
+
 
 AUTH_USER_MODEL = 'api.User'
 

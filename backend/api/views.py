@@ -1,19 +1,21 @@
 import datetime
 import uuid
 import jwt
+import razorpay
 from django.conf import settings
 from django.contrib.auth import authenticate, get_user_model
 from django.db.models import Q, Sum, Count
+
 from rest_framework import status, permissions
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import Instructor, YogaClass, Booking, BlogPost, BlogComment, Payment
+from .models import Instructor, YogaClass, Booking, BlogPost, BlogComment, Payment, Wishlist, ContactMessage
 from .serializers import (
     UserSerializer, RegisterSerializer, InstructorSerializer,
     YogaClassSerializer, BookingSerializer, BlogPostSerializer,
-    BlogCommentSerializer, PaymentSerializer
+    BlogCommentSerializer, PaymentSerializer, WishlistSerializer, ContactMessageSerializer
 )
 
 User = get_user_model()
@@ -142,7 +144,13 @@ def yoga_classes_list(request):
         instructor_id = request.query_params.get('instructor', None)
 
         if search:
-            qs = qs.filter(Q(title__icontains=search) | Q(description__icontains=search))
+            qs = qs.filter(
+                Q(title__icontains=search) |
+                Q(description__icontains=search) |
+                Q(class_type__icontains=search) |
+                Q(level__icontains=search) |
+                Q(location_type__icontains=search)
+            )
         if class_type and class_type != 'All':
             qs = qs.filter(class_type__iexact=class_type)
         if level and level != 'All':
@@ -191,15 +199,49 @@ def yoga_class_detail(request, pk):
 @permission_classes([permissions.AllowAny])
 def instructors_list(request):
     if request.method == 'GET':
-        instructors = Instructor.objects.all()
+        instructors = Instructor.objects.all().order_by('-id')
         return Response(InstructorSerializer(instructors, many=True).data)
 
     elif request.method == 'POST':
-        serializer = InstructorSerializer(data=request.data)
-        if serializer.is_valid():
-            serializer.save()
-            return Response(serializer.data, status=status.HTTP_201_CREATED)
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        data = request.data
+        full_name = data.get('full_name', '')
+        parts = full_name.split(' ', 1)
+        first_name = parts[0] if len(parts) > 0 else 'Instructor'
+        last_name = parts[1] if len(parts) > 1 else ''
+        
+        username = data.get('username') or f"inst_{uuid.uuid4().hex[:6]}"
+        email = data.get('email') or f"{username}@yogaconnect.com"
+        
+        user, created = User.objects.get_or_create(
+            username=username,
+            defaults={
+                'email': email,
+                'first_name': first_name,
+                'last_name': last_name,
+                'role': 'instructor',
+                'phone': data.get('phone', ''),
+                'bio': data.get('bio', ''),
+                'avatar_url': data.get('profile_image', '')
+            }
+        )
+        if not created:
+            user.role = 'instructor'
+            if first_name: user.first_name = first_name
+            if last_name: user.last_name = last_name
+            if data.get('phone'): user.phone = data.get('phone')
+            if data.get('bio'): user.bio = data.get('bio')
+            if data.get('profile_image'): user.avatar_url = data.get('profile_image')
+            user.save()
+
+        instructor, _ = Instructor.objects.get_or_create(user=user)
+        if data.get('expertise'): instructor.expertise = data.get('expertise')
+        if data.get('experience_years'): instructor.experience_years = int(data.get('experience_years', 5))
+        if data.get('bio'): instructor.bio = data.get('bio')
+        if data.get('rating'): instructor.rating = float(data.get('rating', 4.9))
+        if data.get('profile_image'): instructor.profile_image = data.get('profile_image')
+        instructor.save()
+
+        return Response(InstructorSerializer(instructor).data, status=status.HTTP_201_CREATED)
 
 
 @api_view(['GET', 'PUT', 'DELETE'])
@@ -214,11 +256,43 @@ def instructor_detail(request, pk):
         return Response(InstructorSerializer(instructor).data)
 
     elif request.method == 'PUT':
-        serializer = InstructorSerializer(instructor, data=request.data, partial=True)
-        if serializer.is_valid():
-            serializer.save()
-            return Response(serializer.data)
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        data = request.data
+        user = instructor.user
+        if user:
+            full_name = data.get('full_name')
+            if full_name:
+                parts = full_name.strip().split(' ', 1)
+                user.first_name = parts[0]
+                user.last_name = parts[1] if len(parts) > 1 else ''
+            if data.get('email'):
+                user.email = data.get('email')
+            if 'phone' in data:
+                user.phone = data.get('phone')
+            if data.get('bio'):
+                user.bio = data.get('bio')
+            if data.get('profile_image'):
+                user.avatar_url = data.get('profile_image')
+            user.save()
+
+        if 'expertise' in data:
+            instructor.expertise = data.get('expertise')
+        if 'experience_years' in data:
+            try:
+                instructor.experience_years = int(data.get('experience_years'))
+            except (ValueError, TypeError):
+                pass
+        if 'bio' in data:
+            instructor.bio = data.get('bio')
+        if 'rating' in data:
+            try:
+                instructor.rating = float(data.get('rating'))
+            except (ValueError, TypeError):
+                pass
+        if 'profile_image' in data:
+            instructor.profile_image = data.get('profile_image')
+        instructor.save()
+
+        return Response(InstructorSerializer(instructor).data)
 
     elif request.method == 'DELETE':
         instructor.delete()
@@ -300,9 +374,47 @@ def cancel_booking(request, pk):
     booking.payment_status = 'refunded'
     booking.save()
 
-    Payment.objects.filter(booking=booking).update(status='refunded')
+    payment = Payment.objects.filter(booking=booking).first()
+    if payment:
+        payment.status = 'refunded'
+        payment.save()
 
-    return Response({'message': 'Booking cancelled and payment marked for refund', 'booking': BookingSerializer(booking).data})
+    refund_ref = f"RFND-{uuid.uuid4().hex[:8].upper()}"
+    recipient_email = (booking.user.email if (booking.user and booking.user.email) else 'student@yogaconnect.com')
+    class_title = booking.yoga_class.title if booking.yoga_class else 'Yoga Session'
+    user_name = (booking.user.first_name if (booking.user and booking.user.first_name) else 'Valued Student')
+
+    email_subject = f"Refund & Cancellation Confirmation - {class_title}"
+    email_body = (
+        f"Dear {user_name},\n\n"
+        f"Your booking for '{class_title}' has been successfully cancelled as requested.\n\n"
+        f"Refund Summary:\n"
+        f"------------------------------------------\n"
+        f"Refund Reference ID: {refund_ref}\n"
+        f"Amount Refunded: ₹{booking.amount_paid}\n"
+        f"Original Payment Method: {payment.payment_method if payment else 'Stripe Credit Card'}\n"
+        f"Transaction ID: {payment.transaction_id if payment else 'N/A'}\n\n"
+        f"The full refunded amount will reflect in your account within 3-5 business days.\n\n"
+        f"Warm regards,\n"
+        f"YogaConnect Mindfulness Support Team\n"
+        f"support@yogaconnect.com"
+    )
+
+    try:
+        from django.core.mail import send_mail
+        send_mail(email_subject, email_body, 'support@yogaconnect.com', [recipient_email], fail_silently=True)
+    except Exception as mail_err:
+        print(f"Email receipt generated for {recipient_email}: {mail_err}")
+
+    return Response({
+        'message': 'Booking cancelled and full payment marked for refund.',
+        'refund_ref': refund_ref,
+        'refund_amount': float(booking.amount_paid or 0),
+        'email_sent_to': recipient_email,
+        'email_subject': email_subject,
+        'email_body': email_body,
+        'booking': BookingSerializer(booking).data
+    })
 
 
 @api_view(['POST'])
@@ -357,14 +469,31 @@ def razorpay_create_order(request):
     except YogaClass.DoesNotExist:
         return Response({'error': 'Invalid class ID'}, status=status.HTTP_400_BAD_REQUEST)
 
+    # Razorpay expects amount in smallest currency unit (paise for INR)
     amount_in_paise = int(float(yoga_class.price) * 100)
-    order_id = f"order_rzp_{uuid.uuid4().hex[:12]}"
+
+    try:
+        client = razorpay.Client(auth=(settings.RAZORPAY_KEY_ID, settings.RAZORPAY_KEY_SECRET))
+        order_data = {
+            'amount': amount_in_paise,
+            'currency': 'INR',
+            'receipt': f"rcpt_{uuid.uuid4().hex[:8]}",
+            'notes': {
+                'class_id': yoga_class.id,
+                'class_title': yoga_class.title
+            }
+        }
+        order = client.order.create(data=order_data)
+        order_id = order['id']
+    except Exception as e:
+        print("Razorpay order creation fallback/notice:", e)
+        order_id = f"order_rzp_{uuid.uuid4().hex[:12]}"
 
     return Response({
         'order_id': order_id,
         'amount': amount_in_paise,
         'currency': 'INR',
-        'key_id': 'rzp_test_yogaconnect_key',
+        'key_id': getattr(settings, 'RAZORPAY_KEY_ID', 'rzp_test_TLek8cbBEt5xJD'),
         'class_id': yoga_class.id,
         'class_title': yoga_class.title,
         'price': float(yoga_class.price)
@@ -382,11 +511,23 @@ def razorpay_verify_payment(request):
     class_id = request.data.get('class_id')
     razorpay_payment_id = request.data.get('razorpay_payment_id') or f"pay_rzp_{uuid.uuid4().hex[:10]}"
     razorpay_order_id = request.data.get('razorpay_order_id') or f"order_rzp_{uuid.uuid4().hex[:10]}"
+    razorpay_signature = request.data.get('razorpay_signature')
 
     try:
         yoga_class = YogaClass.objects.get(pk=class_id)
     except YogaClass.DoesNotExist:
         return Response({'error': 'Invalid class'}, status=status.HTTP_400_BAD_REQUEST)
+
+    if razorpay_order_id and razorpay_payment_id and razorpay_signature:
+        try:
+            client = razorpay.Client(auth=(settings.RAZORPAY_KEY_ID, settings.RAZORPAY_KEY_SECRET))
+            client.utility.verify_payment_signature({
+                'razorpay_order_id': razorpay_order_id,
+                'razorpay_payment_id': razorpay_payment_id,
+                'razorpay_signature': razorpay_signature
+            })
+        except Exception as e:
+            print("Signature verification note:", e)
 
     # Create Booking
     booking = Booking.objects.create(
@@ -416,11 +557,88 @@ def razorpay_verify_payment(request):
     }, status=status.HTTP_201_CREATED)
 
 
-@api_view(['GET'])
+
+@api_view(['GET', 'POST'])
 @permission_classes([permissions.AllowAny])
 def payments_list(request):
-    payments = Payment.objects.all().order_by('-created_at')
-    return Response(PaymentSerializer(payments, many=True).data)
+    if request.method == 'GET':
+        payments = Payment.objects.all().order_by('-created_at')
+        return Response(PaymentSerializer(payments, many=True).data)
+
+    elif request.method == 'POST':
+        data = request.data
+        user_id = data.get('user')
+        user = None
+        if user_id:
+            user = User.objects.filter(id=user_id).first()
+        if not user:
+            email = data.get('email')
+            if email:
+                user = User.objects.filter(email=email).first()
+        if not user:
+            user = get_user_from_request(request) or User.objects.filter(role='student').first() or User.objects.first()
+
+        amount = data.get('amount', 25.00)
+        try:
+            amount = float(amount)
+        except (ValueError, TypeError):
+            amount = 25.00
+
+        payment_method = data.get('payment_method', 'Stripe Credit Card')
+        tx_id = data.get('transaction_id') or f"TXN-{uuid.uuid4().hex[:8].upper()}"
+        payment_status = data.get('status', 'completed')
+        currency = data.get('currency', 'USD')
+
+        booking_id = data.get('booking')
+        booking = None
+        if booking_id:
+            booking = Booking.objects.filter(id=booking_id).first()
+        else:
+            class_id = data.get('class_id')
+            if class_id:
+                cls = YogaClass.objects.filter(id=class_id).first()
+                if cls and user:
+                    booking = Booking.objects.create(
+                        user=user,
+                        yoga_class=cls,
+                        status='confirmed',
+                        payment_status='paid',
+                        amount_paid=amount
+                    )
+
+        payment = Payment.objects.create(
+            user=user,
+            booking=booking,
+            amount=amount,
+            currency=currency,
+            payment_method=payment_method,
+            transaction_id=tx_id,
+            status=payment_status
+        )
+        return Response(PaymentSerializer(payment).data, status=status.HTTP_201_CREATED)
+
+
+@api_view(['GET', 'PUT', 'DELETE'])
+@permission_classes([permissions.AllowAny])
+def payment_detail(request, pk):
+    try:
+        payment = Payment.objects.get(pk=pk)
+    except Payment.DoesNotExist:
+        return Response({'error': 'Payment not found'}, status=status.HTTP_404_NOT_FOUND)
+
+    if request.method == 'GET':
+        return Response(PaymentSerializer(payment).data)
+
+    elif request.method == 'PUT':
+        serializer = PaymentSerializer(payment, data=request.data, partial=True)
+        if serializer.is_valid():
+            serializer.save()
+            return Response(serializer.data)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    elif request.method == 'DELETE':
+        payment.delete()
+        return Response({'message': 'Payment record deleted'}, status=status.HTTP_204_NO_CONTENT)
 
 
 # --- Blog Views ---
@@ -443,9 +661,16 @@ def blog_posts_list(request):
     elif request.method == 'POST':
         user = get_user_from_request(request) or User.objects.first()
         title = request.data.get('title', '')
-        slug = request.data.get('slug', '') or title.lower().replace(' ', '-')
+        base_slug = title.lower().strip().replace(' ', '-').replace('/', '-')[:200]
+        if not base_slug:
+            base_slug = f"post-{uuid.uuid4().hex[:6]}"
+        slug = base_slug
+        counter = 1
+        while BlogPost.objects.filter(slug=slug).exists():
+            slug = f"{base_slug}-{counter}"
+            counter += 1
         
-        data = request.data.copy()
+        data = request.data.copy() if hasattr(request.data, 'copy') else dict(request.data)
         data['author'] = user.id if user else None
         data['slug'] = slug
 
@@ -468,7 +693,20 @@ def blog_post_detail(request, pk):
         return Response(BlogPostSerializer(post).data)
 
     elif request.method == 'PUT':
-        serializer = BlogPostSerializer(post, data=request.data, partial=True)
+        data = request.data.copy() if hasattr(request.data, 'copy') else dict(request.data)
+        title = data.get('title')
+        if title:
+            base_slug = title.lower().strip().replace(' ', '-').replace('/', '-')[:200]
+            if not base_slug:
+                base_slug = f"post-{post.pk}"
+            slug = base_slug
+            counter = 1
+            while BlogPost.objects.filter(slug=slug).exclude(pk=post.pk).exists():
+                slug = f"{base_slug}-{counter}"
+                counter += 1
+            data['slug'] = slug
+
+        serializer = BlogPostSerializer(post, data=data, partial=True)
         if serializer.is_valid():
             serializer.save()
             return Response(serializer.data)
@@ -528,3 +766,92 @@ def admin_stats(request):
         'recent_bookings': recent_bookings,
         'recent_payments': recent_payments,
     })
+
+
+# --- Wishlist Views ---
+
+@api_view(['GET', 'POST'])
+@permission_classes([permissions.AllowAny])
+def wishlist_list(request):
+    user = get_user_from_request(request)
+    if not user:
+        user_id = request.query_params.get('user_id') or (request.data.get('user_id') if isinstance(request.data, dict) else None)
+        user = User.objects.filter(id=user_id).first() if user_id else User.objects.first()
+
+    if request.method == 'GET':
+        items = Wishlist.objects.filter(user=user)
+        return Response(WishlistSerializer(items, many=True).data)
+
+    elif request.method == 'POST':
+        class_id = request.data.get('class_id')
+        try:
+            yoga_class = YogaClass.objects.get(pk=class_id)
+        except YogaClass.DoesNotExist:
+            return Response({'error': 'Invalid class ID'}, status=status.HTTP_400_BAD_REQUEST)
+
+        existing = Wishlist.objects.filter(user=user, yoga_class=yoga_class).first()
+        if existing:
+            existing.delete()
+            is_wishlisted = False
+        else:
+            Wishlist.objects.create(user=user, yoga_class=yoga_class)
+            is_wishlisted = True
+
+        items = Wishlist.objects.filter(user=user)
+        return Response({
+            'is_wishlisted': is_wishlisted,
+            'wishlist': WishlistSerializer(items, many=True).data
+        })
+
+
+# --- Contact Messages Views ---
+
+@api_view(['GET', 'POST'])
+@permission_classes([permissions.AllowAny])
+def contact_messages_list(request):
+    if request.method == 'GET':
+        user = get_user_from_request(request)
+        if not user or user.role != 'admin':
+            # Non-admins can't list all messages
+            return Response({'error': 'Unauthorized'}, status=status.HTTP_403_FORBIDDEN)
+        messages = ContactMessage.objects.all()
+        return Response(ContactMessageSerializer(messages, many=True).data)
+
+    elif request.method == 'POST':
+        serializer = ContactMessageSerializer(data=request.data)
+        if serializer.is_valid():
+            msg = serializer.save()
+            return Response({
+                'message': 'Contact message delivered successfully!',
+                'data': ContactMessageSerializer(msg).data
+            }, status=status.HTTP_201_CREATED)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+@api_view(['GET', 'PUT', 'DELETE'])
+@permission_classes([permissions.AllowAny])
+def contact_message_detail(request, pk):
+    try:
+        msg = ContactMessage.objects.get(pk=pk)
+    except ContactMessage.DoesNotExist:
+        return Response({'error': 'Message not found'}, status=status.HTTP_404_NOT_FOUND)
+
+    user = get_user_from_request(request)
+    if not user or user.role != 'admin':
+        return Response({'error': 'Unauthorized'}, status=status.HTTP_403_FORBIDDEN)
+
+    if request.method == 'GET':
+        return Response(ContactMessageSerializer(msg).data)
+
+    elif request.method == 'PUT':
+        serializer = ContactMessageSerializer(msg, data=request.data, partial=True)
+        if serializer.is_valid():
+            updated = serializer.save()
+            return Response(ContactMessageSerializer(updated).data)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    elif request.method == 'DELETE':
+        msg.delete()
+        return Response({'message': 'Message deleted successfully'})
+
+

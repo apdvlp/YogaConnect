@@ -1,0 +1,175 @@
+import axios from 'axios';
+
+const API_BASE_URL = typeof window !== 'undefined'
+  ? `http://${window.location.hostname}:8000/api`
+  : 'http://127.0.0.1:8000/api';
+
+const api = axios.create({
+  baseURL: API_BASE_URL,
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
+
+// Interceptor to attach JWT token if available
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem('yogaconnect_token');
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+}, (error) => Promise.reject(error));
+
+export const authService = {
+  login: async (username, password) => {
+    const response = await api.post('/auth/login/', { username, password });
+    return response.data;
+  },
+  register: async (userData) => {
+    const response = await api.post('/auth/register/', userData);
+    return response.data;
+  },
+  getProfile: async () => {
+    const response = await api.get('/auth/me/');
+    return response.data;
+  },
+  updateProfile: async (data) => {
+    const response = await api.put('/auth/me/', data);
+    return response.data;
+  },
+};
+
+export const classesService = {
+  getAll: async (params = {}) => {
+    const response = await api.get('/classes/', { params });
+    return response.data;
+  },
+  getById: async (id) => {
+    const response = await api.get(`/classes/${id}/`);
+    return response.data;
+  },
+  create: async (classData) => {
+    const response = await api.post('/classes/', classData);
+    return response.data;
+  },
+  update: async (id, classData) => {
+    const response = await api.put(`/classes/${id}/`, classData);
+    return response.data;
+  },
+  delete: async (id) => {
+    const response = await api.delete(`/classes/${id}/`);
+    return response.data;
+  },
+};
+
+export const instructorsService = {
+  getAll: async () => {
+    const response = await api.get('/instructors/');
+    return response.data;
+  },
+  getById: async (id) => {
+    const response = await api.get(`/instructors/${id}/`);
+    return response.data;
+  },
+  create: async (data) => {
+    const response = await api.post('/instructors/', data);
+    return response.data;
+  },
+  update: async (id, data) => {
+    const response = await api.put(`/instructors/${id}/`, data);
+    return response.data;
+  },
+  delete: async (id) => {
+    const response = await api.delete(`/instructors/${id}/`);
+    return response.data;
+  },
+};
+
+export const bookingsService = {
+  getAll: async () => {
+    const response = await api.get('/bookings/');
+    return response.data;
+  },
+  create: async (bookingData) => {
+    const response = await api.post('/bookings/', bookingData);
+    return response.data;
+  },
+  cancel: async (id) => {
+    const response = await api.post(`/bookings/${id}/cancel/`);
+    return response.data;
+  },
+};
+
+export const paymentsService = {
+  process: async (paymentData) => {
+    const response = await api.post('/payments/process/', paymentData);
+    return response.data;
+  },
+  getAll: async () => {
+    const response = await api.get('/payments/');
+    return response.data;
+  },
+  create: async (paymentData) => {
+    const response = await api.post('/payments/', paymentData);
+    return response.data;
+  },
+  delete: async (id) => {
+    const response = await api.delete(`/payments/${id}/`);
+    return response.data;
+  },
+};
+
+export const blogService = {
+  getAll: async (params = {}) => {
+    const response = await api.get('/blogs/', { params });
+    return response.data;
+  },
+  getById: async (id) => {
+    const response = await api.get(`/blogs/${id}/`);
+    return response.data;
+  },
+  create: async (blogData) => {
+    const response = await api.post('/blogs/', blogData);
+    return response.data;
+  },
+  update: async (id, blogData) => {
+    const response = await api.put(`/blogs/${id}/`, blogData);
+    return response.data;
+  },
+  delete: async (id) => {
+    const response = await api.delete(`/blogs/${id}/`);
+    return response.data;
+  },
+};
+
+export const adminService = {
+  getStats: async () => {
+    const response = await api.get('/admin/stats/');
+    return response.data;
+  },
+  getUsers: async () => {
+    const response = await api.get('/users/');
+    return response.data;
+  },
+  updateUserRole: async (userId, role) => {
+    const response = await api.put(`/users/${userId}/`, { role });
+    return response.data;
+  },
+};
+
+export const contactService = {
+  getAll: async () => {
+    const response = await api.get('/contact/');
+    return response.data;
+  },
+  updateStatus: async (id, is_resolved) => {
+    const response = await api.put(`/contact/${id}/`, { is_resolved });
+    return response.data;
+  },
+  deleteMessage: async (id) => {
+    const response = await api.delete(`/contact/${id}/`);
+    return response.data;
+  }
+};
+
+export default api;

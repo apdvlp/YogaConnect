@@ -1,5 +1,5 @@
 import React from 'react';
-import { Sparkles, Heart, Shield, Users, Sun } from 'lucide-react';
+import { Shield, Users, Sun } from 'lucide-react';
 
 export default function About() {
   return (
@@ -18,7 +18,7 @@ export default function About() {
       </div>
 
       {/* 3 Core Pillars */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
         <div className="bg-white rounded-3xl p-8 border border-[#e2ece5] text-center space-y-3 shadow-xs">
           <div className="w-12 h-12 rounded-2xl bg-[#eef4f0] text-[#3d5a48] flex items-center justify-center mx-auto">
             <Sun className="w-6 h-6" />

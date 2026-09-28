@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { X, Sparkles, User, Mail, Lock, Phone, FileText, CheckCircle2 } from 'lucide-react';
+import { X, Sparkles, CheckCircle2, Upload } from 'lucide-react';
 
 export default function AuthModal({ isOpen, onClose }) {
-  const { login, register } = useAuth();
+  const { login, register, defaultAvatar } = useAuth();
   const [isRegisterMode, setIsRegisterMode] = useState(false);
 
   // Form Fields
@@ -14,6 +14,7 @@ export default function AuthModal({ isOpen, onClose }) {
   const [lastName, setLastName] = useState('');
   const [phone, setPhone] = useState('');
   const [bio, setBio] = useState('');
+  const [avatarUrl, setAvatarUrl] = useState('');
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -29,6 +30,12 @@ export default function AuthModal({ isOpen, onClose }) {
 
     try {
       if (isRegisterMode) {
+        const validateEmail = (str) => /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(String(str).trim().toLowerCase());
+        if (!email || !validateEmail(email)) {
+          setError('Please enter a valid email address (e.g. name@example.com).');
+          setLoading(false);
+          return;
+        }
         // Register new Student account
         await register({
           username,
@@ -38,7 +45,8 @@ export default function AuthModal({ isOpen, onClose }) {
           last_name: lastName,
           role: 'student',
           phone,
-          bio
+          bio,
+          avatar_url: avatarUrl || defaultAvatar
         });
         setSuccessMsg('Account created successfully! You are now logged in as a student.');
         setTimeout(() => {
@@ -162,6 +170,48 @@ export default function AuthModal({ isOpen, onClose }) {
             {isRegisterMode && (
               <>
                 <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block font-medium text-gray-700">
+                      Profile Photo <span className="text-gray-400 font-normal">(Optional)</span>
+                    </label>
+                    {avatarUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setAvatarUrl('')}
+                        className="text-[11px] text-rose-600 hover:underline cursor-pointer flex items-center gap-0.5"
+                      >
+                        <X className="w-3 h-3" /> Clear Photo
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2.5 bg-gray-50 p-2 border rounded-xl">
+                    <img
+                      src={avatarUrl || defaultAvatar}
+                      alt="Avatar Preview"
+                      className="w-9 h-9 rounded-full object-cover border border-[#3d5a48] shrink-0"
+                    />
+                    <div className="flex-1">
+                      <label className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#eef4f0] hover:bg-[#dce9df] text-[#2d4335] text-[11px] font-bold rounded-lg border border-[#c4dacb] cursor-pointer transition shrink-0">
+                        <Upload className="w-3 h-3 text-[#3d5a48]" /> Device File
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (file) {
+                              const reader = new FileReader();
+                              reader.onloadend = () => setAvatarUrl(reader.result);
+                              reader.readAsDataURL(file);
+                            }
+                          }}
+                        />
+                      </label>
+                    </div>
+                  </div>
+                </div>
+
+                <div>
                   <label className="block font-medium text-gray-700 mb-1">Phone Number (Optional)</label>
                   <input
                     type="text"
@@ -197,6 +247,51 @@ export default function AuthModal({ isOpen, onClose }) {
                 : 'Sign In'}
             </button>
           </form>
+
+          {/* Quick Demo Sign In Options */}
+          {!isRegisterMode && (
+            <div className="bg-[#f4f7f5] p-3 rounded-2xl border border-[#e2ece5] space-y-2">
+              <p className="text-[11px] font-semibold text-[#3d5a48] text-center">Quick Demo Login Shortcuts</p>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setUsername('student1');
+                    setPassword('student123');
+                    try {
+                      await login('student1', 'student123');
+                    } catch (e) {
+                      // Fallback for mock demo
+                      login('student1', 'student123');
+                    }
+                    setSuccessMsg('Logged in as Student');
+                    setTimeout(onClose, 600);
+                  }}
+                  className="py-1.5 px-3 bg-white hover:bg-emerald-50 border border-[#d8e4dc] rounded-xl text-xs font-semibold text-[#2d4335] shadow-2xs transition cursor-pointer text-center"
+                >
+                  👤 Login as Student
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setUsername('admin');
+                    setPassword('admin123');
+                    try {
+                      await login('admin', 'admin123');
+                    } catch (e) {
+                      // Fallback for mock demo
+                      login('admin', 'admin123');
+                    }
+                    setSuccessMsg('Logged in as Administrator');
+                    setTimeout(onClose, 600);
+                  }}
+                  className="py-1.5 px-3 bg-[#3d5a48] hover:bg-[#2d4335] text-white rounded-xl text-xs font-semibold shadow-2xs transition cursor-pointer text-center"
+                >
+                  ⚡ Login as Admin
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Toggle Register / Login */}
           <div className="border-t border-gray-100 pt-3 text-center text-xs text-gray-600">

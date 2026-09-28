@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { blogService } from '../services/api';
-import { Search, BookOpen, Clock, Calendar, MessageSquare, ArrowRight } from 'lucide-react';
+import { Search, Calendar, MessageSquare, ArrowRight } from 'lucide-react';
 
 export default function Blog({ setSelectedBlogId, setActivePage }) {
   const [blogs, setBlogs] = useState([]);
@@ -10,7 +10,7 @@ export default function Blog({ setSelectedBlogId, setActivePage }) {
 
   const categories = ['All', 'Breathwork', 'Philosophy', 'Wellness', 'Lifestyle'];
 
-  const fetchBlogs = async () => {
+  const fetchBlogs = useCallback(async () => {
     setLoading(true);
     try {
       const data = await blogService.getAll({
@@ -23,11 +23,11 @@ export default function Blog({ setSelectedBlogId, setActivePage }) {
     } finally {
       setLoading(false);
     }
-  };
+  }, [search, selectedCategory]);
 
   useEffect(() => {
     fetchBlogs();
-  }, [search, selectedCategory]);
+  }, [fetchBlogs]);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
@@ -82,7 +82,7 @@ export default function Blog({ setSelectedBlogId, setActivePage }) {
           <p className="text-sm font-semibold text-gray-700">No articles match your query.</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
           {blogs.map((article) => (
             <div
               key={article.id}

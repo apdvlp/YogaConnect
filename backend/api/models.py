@@ -1,6 +1,7 @@
 from django.db import models
 from django.contrib.auth.models import AbstractUser
 
+
 class User(AbstractUser):
     ROLE_CHOICES = (
         ('student', 'Student'),
@@ -9,7 +10,7 @@ class User(AbstractUser):
     )
     role = models.CharField(max_length=20, choices=ROLE_CHOICES, default='student')
     phone = models.CharField(max_length=20, blank=True, null=True)
-    avatar_url = models.CharField(max_length=500, blank=True, null=True)
+    avatar_url = models.TextField(blank=True, null=True)
     bio = models.TextField(blank=True, null=True)
 
     def __str__(self):
@@ -22,7 +23,7 @@ class Instructor(models.Model):
     experience_years = models.IntegerField(default=5)
     bio = models.TextField(blank=True, default='')
     rating = models.FloatField(default=4.9)
-    profile_image = models.CharField(max_length=500, blank=True, default='')
+    profile_image = models.TextField(blank=True, default='')
 
     def __str__(self):
         return f"{self.user.get_full_name() or self.user.username} - {self.expertise}"
@@ -56,7 +57,7 @@ class YogaClass(models.Model):
     capacity = models.IntegerField(default=20)
     location_type = models.CharField(max_length=50, default='Studio') # 'Online' or 'Studio'
     location_address = models.CharField(max_length=255, blank=True, default='Serene Studio A, 108 Shanti Way')
-    image_url = models.CharField(max_length=500, blank=True, default='')
+    image_url = models.TextField(blank=True, default='')
     created_at = models.DateTimeField(auto_now_add=True)
 
     @property
@@ -103,7 +104,7 @@ class BlogPost(models.Model):
     content = models.TextField()
     author = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name='blog_posts')
     category = models.CharField(max_length=100, default='Wellness')
-    image_url = models.CharField(max_length=500, blank=True, default='')
+    image_url = models.TextField(blank=True, default='')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -147,4 +148,44 @@ class Payment(models.Model):
         ordering = ['-created_at']
 
     def __str__(self):
-        return f"Payment {self.transaction_id} - ${self.amount} ({self.status})"
+        return f"Payment {self.transaction_id} - ₹{self.amount} ({self.status})"
+
+
+class Wishlist(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='wishlist_items')
+    yoga_class = models.ForeignKey(YogaClass, on_delete=models.CASCADE, related_name='wishlisted_by')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('user', 'yoga_class')
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.user.username} saved {self.yoga_class.title}"
+
+
+class ContactMessage(models.Model):
+    TOPIC_CHOICES = (
+        ('General Inquiry', 'General Inquiry'),
+        ('Class Schedule & Bookings', 'Class Schedule & Bookings'),
+        ('Memberships & Pricing', 'Memberships & Pricing'),
+        ('Private Session Request', 'Private Session Request'),
+        ('Technical Support', 'Technical Support'),
+    )
+
+    name = models.CharField(max_length=150)
+    email = models.EmailField()
+    phone = models.CharField(max_length=30, blank=True, default='')
+    topic = models.CharField(max_length=100, choices=TOPIC_CHOICES, default='General Inquiry')
+    subject = models.CharField(max_length=255)
+    message = models.TextField()
+    is_resolved = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"Message #{self.id} - {self.name} ({self.subject})"
+
+

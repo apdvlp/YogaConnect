@@ -1,7 +1,9 @@
 # Node
 node_modules/
+**/node_modules/
 frontend/dist/
-frontend/node_modules/
+admin-frontend/dist/
+dist/
 .npm
 *.log
 

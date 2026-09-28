@@ -7,10 +7,10 @@ from api.models import Instructor, YogaClass, Booking, BlogPost, BlogComment, Pa
 User = get_user_model()
 
 class Command(BaseCommand):
-    help = 'Seeds initial sample data for YogaConnect application'
+    help = 'Seeds initial sample data for YogaConnect application with 10+ classes per instructor'
 
     def handle(self, *args, **options):
-        self.stdout.write(self.style.SUCCESS('Seeding YogaConnect sample data...'))
+        self.stdout.write(self.style.SUCCESS('Seeding YogaConnect sample data with 10+ classes per instructor...'))
 
         # 1. Admin User
         admin_user, _ = User.objects.get_or_create(
@@ -110,88 +110,79 @@ class Command(BaseCommand):
         student_user.set_password('student123')
         student_user.save()
 
-        # 4. Yoga Classes
+        # 4. Yoga Classes - 10+ Classes per Instructor
         now = timezone.now()
-        classes_data = [
-            {
-                'title': 'Morning Sunrise Vinyasa Flow',
-                'description': 'Awaken your body with a invigorating morning vinyasa flow focused on breath synchronization, heart opening poses, and vitality.',
-                'class_type': 'Vinyasa',
-                'level': 'All Levels',
-                'instructor': instructor_objs[0],
-                'date_time': now + datetime.timedelta(days=1, hours=2),
-                'duration_minutes': 60,
-                'price': 22.00,
-                'capacity': 18,
-                'location_type': 'Studio',
-                'location_address': 'Serene Studio A, 108 Shanti Way',
-                'image_url': 'https://images.unsplash.com/photo-1506126613408-eca07ce68773?w=800&auto=format&fit=crop&q=80'
-            },
-            {
-                'title': 'Candlelight Gentle Yin & Relaxation',
-                'description': 'Surrender tension with floor postures held for 3-5 minutes, allowing deep connective fascia stretching in a calming, candlelit setting.',
-                'class_type': 'Yin',
-                'level': 'Beginner',
-                'instructor': instructor_objs[2],
-                'date_time': now + datetime.timedelta(days=2, hours=5),
-                'duration_minutes': 75,
-                'price': 26.00,
-                'capacity': 15,
-                'location_type': 'Studio',
-                'location_address': 'Garden Shala, 108 Shanti Way',
-                'image_url': 'https://images.unsplash.com/photo-1545205597-3d9d02c29597?w=800&auto=format&fit=crop&q=80'
-            },
-            {
-                'title': 'Dynamic Ashtanga Primary Series',
-                'description': 'A traditional, structured sequence of standing and seated postures designed to build internal heat, strength, and concentration.',
-                'class_type': 'Ashtanga',
-                'level': 'Intermediate',
-                'instructor': instructor_objs[1],
-                'date_time': now + datetime.timedelta(days=3, hours=3),
-                'duration_minutes': 90,
-                'price': 30.00,
-                'capacity': 12,
-                'location_type': 'Online',
-                'location_address': 'Zoom Live Stream Link',
-                'image_url': 'https://images.unsplash.com/photo-1599447421416-3414500d18a5?w=800&auto=format&fit=crop&q=80'
-            },
-            {
-                'title': 'Chakra Balancing & Sound Meditation',
-                'description': 'Immerse in crystal singing bowl vibrations, restorative postures, and guided visualization to clear energetic blocks.',
-                'class_type': 'Meditation',
-                'level': 'All Levels',
-                'instructor': instructor_objs[2],
-                'date_time': now + datetime.timedelta(days=4, hours=4),
-                'duration_minutes': 60,
-                'price': 25.00,
-                'capacity': 20,
-                'location_type': 'Studio',
-                'location_address': 'Sound Sanctuary Room',
-                'image_url': 'https://images.unsplash.com/photo-1588286840104-8957b019727f?w=800&auto=format&fit=crop&q=80'
-            },
-            {
-                'title': 'Core Stability & Hatha Alignment',
-                'description': 'Build grounding foundation through key standing postures, static holds, and targeted core engagement for pelvic & spinal health.',
-                'class_type': 'Hatha',
-                'level': 'Beginner',
-                'instructor': instructor_objs[0],
-                'date_time': now + datetime.timedelta(days=5, hours=1),
-                'duration_minutes': 60,
-                'price': 20.00,
-                'capacity': 16,
-                'location_type': 'Online',
-                'location_address': 'Live HD Virtual Classroom',
-                'image_url': 'https://images.unsplash.com/photo-1518611012118-696072aa579a?w=800&auto=format&fit=crop&q=80'
-            }
+
+        # Templates for 10 classes per instructor
+        maya_classes = [
+            ("Morning Sunrise Vinyasa Flow", "Vinyasa", "All Levels", 60, 22.00, "Studio", "Serene Studio A, 108 Shanti Way", "https://images.unsplash.com/photo-1506126613408-eca07ce68773?w=800"),
+            ("Pranayama Breath & Heart Opening Flow", "Vinyasa", "Intermediate", 60, 24.00, "Online", "Zoom HD Live Stream", "https://images.unsplash.com/photo-1518611012118-696072aa579a?w=800"),
+            ("Sunset Mindful Flow & Stretch", "Vinyasa", "Beginner", 45, 20.00, "Studio", "Garden Shala, 108 Shanti Way", "https://images.unsplash.com/photo-1545205597-3d9d02c29597?w=800"),
+            ("Core-Awakening Vinyasa Flow", "Vinyasa", "Advanced", 75, 28.00, "Studio", "Serene Studio B", "https://images.unsplash.com/photo-1599447421416-3414500d18a5?w=800"),
+            ("Gentle Hatha Morning Alignment", "Hatha", "Beginner", 60, 20.00, "Online", "Virtual Yoga Sanctuary Link", "https://images.unsplash.com/photo-1506126613408-eca07ce68773?w=800"),
+            ("Vinyasa Energizing Noon Reset", "Vinyasa", "All Levels", 45, 18.00, "Studio", "Serene Studio A", "https://images.unsplash.com/photo-1588286840104-8957b019727f?w=800"),
+            ("Detoxifying Power Vinyasa Sequence", "Power", "Intermediate", 75, 26.00, "Studio", "Hot Shala Studio 2", "https://images.unsplash.com/photo-1518611012118-696072aa579a?w=800"),
+            ("Guided Breathwork & Sacred Chant", "Meditation", "All Levels", 60, 22.00, "Online", "Live Zoom Sanctum", "https://images.unsplash.com/photo-1545205597-3d9d02c29597?w=800"),
+            ("Restorative Vinyasa & Deep Release", "Restorative", "All Levels", 60, 25.00, "Studio", "Lotus Room C", "https://images.unsplash.com/photo-1599447421416-3414500d18a5?w=800"),
+            ("Weekend Sunrise Vinyasa Masterclass", "Vinyasa", "Advanced", 90, 32.00, "Studio", "Grand Shala Auditorium", "https://images.unsplash.com/photo-1506126613408-eca07ce68773?w=800"),
+        ]
+
+        julian_classes = [
+            ("Dynamic Ashtanga Primary Series", "Ashtanga", "Intermediate", 90, 30.00, "Online", "Zoom Live Stream Link", "https://images.unsplash.com/photo-1599447421416-3414500d18a5?w=800"),
+            ("Power Athletic Strength Yoga", "Power", "Advanced", 60, 28.00, "Studio", "Athletic Studio B", "https://images.unsplash.com/photo-1518611012118-696072aa579a?w=800"),
+            ("Inversion & Arm Balance Workshop", "Ashtanga", "Advanced", 90, 35.00, "Studio", "Main Arena Shala", "https://images.unsplash.com/photo-1506126613408-eca07ce68773?w=800"),
+            ("Full Body Hatha Strength & Mobility", "Hatha", "All Levels", 60, 22.00, "Online", "HD Live Stream Room 1", "https://images.unsplash.com/photo-1588286840104-8957b019727f?w=800"),
+            ("Ashtanga Half-Primary Fundamentals", "Ashtanga", "Beginner", 60, 24.00, "Studio", "Studio A, 108 Shanti Way", "https://images.unsplash.com/photo-1545205597-3d9d02c29597?w=800"),
+            ("High-Intensity Power Vinyasa", "Power", "Intermediate", 60, 26.00, "Online", "Zoom Live Room 2", "https://images.unsplash.com/photo-1599447421416-3414500d18a5?w=800"),
+            ("Core Alignment & Spine Conditioning", "Hatha", "All Levels", 60, 20.00, "Studio", "Serene Studio B", "https://images.unsplash.com/photo-1506126613408-eca07ce68773?w=800"),
+            ("Evening Ashtanga Mysore Style", "Ashtanga", "Intermediate", 75, 29.00, "Studio", "Private Practice Loft", "https://images.unsplash.com/photo-1518611012118-696072aa579a?w=800"),
+            ("Power Warrior Balance & Stability", "Power", "Intermediate", 60, 25.00, "Online", "Virtual Sanctuary Stream", "https://images.unsplash.com/photo-1588286840104-8957b019727f?w=800"),
+            ("Weekend Ashtanga Conditioning Clinic", "Ashtanga", "Advanced", 90, 34.00, "Studio", "Main Arena Shala", "https://images.unsplash.com/photo-1545205597-3d9d02c29597?w=800"),
+        ]
+
+        serena_classes = [
+            ("Candlelight Gentle Yin & Relaxation", "Yin", "Beginner", 75, 26.00, "Studio", "Garden Shala, 108 Shanti Way", "https://images.unsplash.com/photo-1545205597-3d9d02c29597?w=800"),
+            ("Chakra Balancing & Sound Meditation", "Meditation", "All Levels", 60, 25.00, "Studio", "Sound Sanctuary Room", "https://images.unsplash.com/photo-1588286840104-8957b019727f?w=800"),
+            ("Deep Restorative Fascia Release", "Restorative", "All Levels", 60, 22.00, "Online", "Zoom Healing Sanctuary", "https://images.unsplash.com/photo-1506126613408-eca07ce68773?w=800"),
+            ("Guided Yoga Nidra & Psychic Sleep", "Meditation", "Beginner", 60, 20.00, "Online", "Virtual Zen Stream", "https://images.unsplash.com/photo-1518611012118-696072aa579a?w=800"),
+            ("Yin & Singing Bowl Acoustic Immersion", "Yin", "All Levels", 90, 32.00, "Studio", "Acoustic Healing Dome", "https://images.unsplash.com/photo-1599447421416-3414500d18a5?w=800"),
+            ("Restorative Tension Surrender Flow", "Restorative", "Beginner", 60, 23.00, "Studio", "Serene Garden Loft", "https://images.unsplash.com/photo-1545205597-3d9d02c29597?w=800"),
+            ("Mindful Breathwork & Tibetan Bowls", "Meditation", "All Levels", 45, 18.00, "Online", "Live Stream Sanctuary", "https://images.unsplash.com/photo-1588286840104-8957b019727f?w=800"),
+            ("Yin Meridians & Joint Flexibility", "Yin", "Intermediate", 75, 27.00, "Studio", "Studio A, 108 Shanti Way", "https://images.unsplash.com/photo-1506126613408-eca07ce68773?w=800"),
+            ("Restorative Bedtime Stretch & Calm", "Restorative", "All Levels", 45, 19.00, "Online", "Night Time Virtual Room", "https://images.unsplash.com/photo-1518611012118-696072aa579a?w=800"),
+            ("Full Moon Meditation & Sound Bath Ceremony", "Meditation", "All Levels", 90, 35.00, "Studio", "Grand Moonlight Pavilion", "https://images.unsplash.com/photo-1599447421416-3414500d18a5?w=800"),
+        ]
+
+        all_class_tuples = [
+            (instructor_objs[0], maya_classes),
+            (instructor_objs[1], julian_classes),
+            (instructor_objs[2], serena_classes),
         ]
 
         class_objs = []
-        for cdata in classes_data:
-            c, _ = YogaClass.objects.get_or_create(
-                title=cdata['title'],
-                defaults=cdata
-            )
-            class_objs.append(c)
+        day_offset = 1
+
+        for inst_obj, c_list in all_class_tuples:
+            for idx, (title, ctype, level, dur, price, loctype, locaddr, img) in enumerate(c_list):
+                dt = now + datetime.timedelta(days=(day_offset + idx % 10), hours=(idx % 8 + 1))
+                c, _ = YogaClass.objects.get_or_create(
+                    title=title,
+                    defaults={
+                        'description': f"Experience {title} guided by {inst_obj.user.get_full_name() or inst_obj.user.username}. Designed for {level} practitioners.",
+                        'class_type': ctype,
+                        'level': level,
+                        'instructor': inst_obj,
+                        'date_time': dt,
+                        'duration_minutes': dur,
+                        'price': price,
+                        'capacity': 18,
+                        'location_type': loctype,
+                        'location_address': locaddr,
+                        'image_url': img
+                    }
+                )
+                class_objs.append(c)
+            day_offset += 2
 
         # 5. Sample Bookings & Payments
         if class_objs:
@@ -263,4 +254,4 @@ class Command(BaseCommand):
                     comment_text='This article was extremely helpful! Incorporating these practices daily has made a noticeable difference.'
                 )
 
-        self.stdout.write(self.style.SUCCESS('YogaConnect seed data created successfully!'))
+        self.stdout.write(self.style.SUCCESS(f'YogaConnect seed data created successfully! Total {len(class_objs)} classes seeded across {len(instructor_objs)} instructors.'))
