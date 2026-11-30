@@ -107,8 +107,8 @@ export const instructorsService = {
 };
 
 export const bookingsService = {
-  getAll: async () => {
-    const response = await api.get('/bookings/');
+  getAll: async (params = {}) => {
+    const response = await api.get('/bookings/', { params });
     return response.data;
   },
   create: async (bookingData) => {

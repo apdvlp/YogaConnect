@@ -224,11 +224,20 @@ export default function BookingModal({ yogaClass, onClose, onBookingSuccess }) {
                 <button
                   onClick={() => {
                     onClose();
-                    navigate('/payment/confirmation', { state: { receipt, yogaClass } });
+                    navigate('/bookings');
                   }}
                   className="flex-1 py-3 bg-[#3d5a48] text-white rounded-xl font-medium shadow-md hover:bg-[#2d4335] transition cursor-pointer text-xs flex items-center justify-center gap-1.5"
                 >
-                  View Full Confirmation Page <ArrowRight className="w-4 h-4" />
+                  Go to My Bookings <ArrowRight className="w-4 h-4" />
+                </button>
+                <button
+                  onClick={() => {
+                    onClose();
+                    navigate('/payment/confirmation', { state: { receipt, yogaClass } });
+                  }}
+                  className="px-4 py-3 bg-[#eef4f0] text-[#2d4335] hover:bg-[#dce9df] rounded-xl font-medium transition cursor-pointer text-xs border border-[#c4dacb]"
+                >
+                  Receipt Details
                 </button>
                 <button
                   onClick={onClose}

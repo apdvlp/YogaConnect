@@ -361,15 +361,26 @@ def bookings_list(request):
     user = get_user_from_request(request)
 
     if request.method == 'GET':
+        target_user_id = request.query_params.get('user') or request.query_params.get('user_id')
+
         if user:
             if user.role == 'admin':
-                bookings = Booking.objects.all().order_by('-booked_at')
+                if target_user_id:
+                    bookings = Booking.objects.filter(user_id=target_user_id).order_by('-booked_at')
+                else:
+                    bookings = Booking.objects.all().order_by('-booked_at')
             elif user.role == 'instructor':
                 bookings = Booking.objects.filter(yoga_class__instructor__user=user).order_by('-booked_at')
             else:
+                # Regular logged-in student: STRICTLY only their own bookings
                 bookings = Booking.objects.filter(user=user).order_by('-booked_at')
         else:
-            bookings = Booking.objects.all().order_by('-booked_at')
+            # If token was missing/expired, check if user ID was passed in query params
+            if target_user_id:
+                bookings = Booking.objects.filter(user_id=target_user_id).order_by('-booked_at')
+            else:
+                # Security: never expose all bookings to unauthenticated callers
+                bookings = Booking.objects.none()
 
         return Response(BookingSerializer(bookings, many=True).data)
 
@@ -423,6 +434,10 @@ def cancel_booking(request, pk):
         booking = Booking.objects.get(pk=pk)
     except Booking.DoesNotExist:
         return Response({'error': 'Booking not found'}, status=status.HTTP_404_NOT_FOUND)
+
+    user = get_user_from_request(request)
+    if user and user.role != 'admin' and booking.user and booking.user.id != user.id:
+        return Response({'error': 'You are not authorized to cancel this reservation.'}, status=status.HTTP_403_FORBIDDEN)
 
     booking.status = 'cancelled'
     booking.payment_status = 'refunded'

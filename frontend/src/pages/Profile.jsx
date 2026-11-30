@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { authService } from '../services/api';
-import { CheckCircle2, Upload, X, KeyRound, ShieldCheck, AlertCircle } from 'lucide-react';
+import { CheckCircle2, Upload, X, KeyRound, ShieldCheck, AlertCircle, Calendar } from 'lucide-react';
 import defaultAvatar from '../assets/default-avatar.png';
 
 export default function Profile() {
@@ -92,20 +93,28 @@ export default function Profile() {
   return (
     <div className="max-w-3xl mx-auto px-4 py-10 space-y-8">
       <div className="bg-white rounded-3xl p-8 border border-[#e2ece5] shadow-xs space-y-6">
-        <div className="flex items-center gap-4 border-b border-[#e2ece5] pb-6">
-          <img
-            src={activeAvatar}
-            alt={firstName}
-            className="w-20 h-20 rounded-full object-cover border-2 border-[#3d5a48]"
-          />
-          <div>
-            <h1 className="text-2xl font-serif font-bold text-[#2d4335]">
-              {firstName} {lastName}
-            </h1>
-            <span className="text-xs font-semibold bg-[#eef4f0] text-[#3d5a48] px-2.5 py-0.5 rounded uppercase tracking-wider">
-              Role: {user?.role || 'Student'}
-            </span>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#e2ece5] pb-6">
+          <div className="flex items-center gap-4">
+            <img
+              src={activeAvatar}
+              alt={firstName}
+              className="w-20 h-20 rounded-full object-cover border-2 border-[#3d5a48]"
+            />
+            <div>
+              <h1 className="text-2xl font-serif font-bold text-[#2d4335]">
+                {firstName} {lastName}
+              </h1>
+              <span className="text-xs font-semibold bg-[#eef4f0] text-[#3d5a48] px-2.5 py-0.5 rounded uppercase tracking-wider">
+                Role: {user?.role || 'Student'}
+              </span>
+            </div>
           </div>
+          <Link
+            to="/bookings"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-[#3d5a48] hover:bg-[#2d4335] text-white rounded-xl text-xs font-semibold shadow-xs transition"
+          >
+            <Calendar className="w-4 h-4 text-[#e2c08d]" /> View My Bookings
+          </Link>
         </div>
 
         {message && (
