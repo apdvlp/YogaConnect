@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="sageGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3d5a48" />
+      <stop offset="100%" stop-color="#2d4335" />
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f5dfb8" />
+      <stop offset="50%" stop-color="#e2c08d" />
+      <stop offset="100%" stop-color="#c49b5c" />
+    </linearGradient>
+  </defs>
+  <!-- Background sanctuary circle -->
+  <circle cx="32" cy="32" r="30" fill="url(#sageGrad)" />
+  <!-- Sacred Lotus / Yoga Silhouette -->
+  <path d="M32 14 C32 23, 27 29, 21 34 C25 36, 29 37, 32 46 C35 37, 39 36, 43 34 C37 29, 32 23, 32 14 Z" fill="url(#goldGrad)" />
+  <path d="M32 26 C28 32, 21 36, 14 36 C18 41, 25 43, 30 46 C29 41, 29 34, 32 26 Z" fill="#e2c08d" opacity="0.85" />
+  <path d="M32 26 C36 32, 43 36, 50 36 C46 41, 39 43, 34 46 C35 41, 35 34, 32 26 Z" fill="#e2c08d" opacity="0.85" />
+  <circle cx="32" cy="49" r="2" fill="#fdfbf7" />
+</svg>

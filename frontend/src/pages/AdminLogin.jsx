@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { authService } from '../services/api';
 import { ShieldCheck, CheckCircle2, User, Lock, ArrowRight, UserCheck, Mail, Phone, UserPlus, KeyRound, ArrowLeft } from 'lucide-react';
 import defaultAvatar from '../assets/default-avatar.png';
 
@@ -100,19 +101,15 @@ export default function AdminLogin() {
       }, 1000);
     } catch (err) {
       console.error(err);
-      switchRole('admin');
-      setSuccessMsg('Admin account created! Redirecting to dashboard...');
-      setTimeout(() => {
-        navigate('/admin');
-      }, 800);
+      setError(err.response?.data?.error || 'Failed to register admin account.');
     } finally {
       setLoading(false);
     }
   };
 
-  const handleResetRequest = (e) => {
+  const handleResetRequest = async (e) => {
     e.preventDefault();
-    if (!resetIdentifier) {
+    if (!resetIdentifier.trim()) {
       setError('Please enter your Admin User ID or registered Email.');
       return;
     }
@@ -121,15 +118,11 @@ export default function AdminLogin() {
       return;
     }
     setError('');
-    setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
-      setResetStep(2);
-      setSuccessMsg('Admin security code confirmed! Set your new password below.');
-    }, 600);
+    setSuccessMsg('Admin identity verified. Please enter your new password.');
+    setResetStep(2);
   };
 
-  const handleResetSubmit = (e) => {
+  const handleResetSubmit = async (e) => {
     e.preventDefault();
     if (newPassword !== confirmPassword) {
       setError('Passwords do not match.');
@@ -141,11 +134,19 @@ export default function AdminLogin() {
     }
     setError('');
     setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
+    try {
+      const res = await authService.resetPassword({
+        identifier: resetIdentifier.trim(),
+        new_password: newPassword
+      });
       setResetStep(3);
-      setSuccessMsg('Admin password updated successfully! You can now log in.');
-    }, 800);
+      setSuccessMsg(res.message || 'Admin password updated successfully! You can now log in.');
+    } catch (err) {
+      console.error(err);
+      setError(err.response?.data?.error || 'Password reset failed. Please ensure your admin username/email is correct.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (

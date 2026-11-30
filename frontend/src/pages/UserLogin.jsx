@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { authService } from '../services/api';
 import { Sparkles, CheckCircle2, User, Lock, ArrowRight, Mail, Phone, UserPlus, KeyRound, ArrowLeft, Upload, X } from 'lucide-react';
 import defaultAvatar from '../assets/default-avatar.png';
 
@@ -120,9 +121,9 @@ export default function UserLogin({ initialMode = 'login' }) {
     }
   };
 
-  const handleResetRequest = (e) => {
+  const handleResetRequest = async (e) => {
     e.preventDefault();
-    if (!resetIdentifier) {
+    if (!resetIdentifier.trim()) {
       setError('Please enter your User ID or registered Email.');
       return;
     }
@@ -131,15 +132,11 @@ export default function UserLogin({ initialMode = 'login' }) {
       return;
     }
     setError('');
-    setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
-      setResetStep(2);
-      setSuccessMsg('Verification code confirmed! Set your new password below.');
-    }, 600);
+    setSuccessMsg('Account verified. Please create your new password.');
+    setResetStep(2);
   };
 
-  const handleResetSubmit = (e) => {
+  const handleResetSubmit = async (e) => {
     e.preventDefault();
     if (newPassword !== confirmPassword) {
       setError('Passwords do not match.');
@@ -151,11 +148,19 @@ export default function UserLogin({ initialMode = 'login' }) {
     }
     setError('');
     setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
+    try {
+      const res = await authService.resetPassword({
+        identifier: resetIdentifier.trim(),
+        new_password: newPassword
+      });
       setResetStep(3);
-      setSuccessMsg('Password updated successfully! You can now log in with your new password.');
-    }, 800);
+      setSuccessMsg(res.message || 'Password updated successfully! You can now log in with your new password.');
+    } catch (err) {
+      console.error(err);
+      setError(err.response?.data?.error || 'Password reset failed. Please ensure your username/email is correct.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (

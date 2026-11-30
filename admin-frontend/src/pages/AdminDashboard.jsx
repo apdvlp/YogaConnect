@@ -766,7 +766,17 @@ export default function AdminDashboard() {
             </div>
           </div>
 
-
+          <div className="flex items-center gap-3">
+            <a
+              href="https://yogaconnect-frontend-840510906140.asia-south1.run.app/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1.5 text-xs font-semibold text-[#2d4335] hover:text-[#1e2f24] bg-[#eef4f0] hover:bg-[#dce9df] px-3 py-1.5 rounded-xl transition border border-[#c4dacb]"
+              title="Open Live Student Portal"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" /> Student Portal
+            </a>
+          </div>
         </header>
 
         {/* Dashboard Content Container */}

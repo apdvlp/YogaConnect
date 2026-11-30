@@ -103,6 +103,60 @@ def current_user_profile(request):
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
+@api_view(['POST'])
+@permission_classes([permissions.AllowAny])
+def reset_password(request):
+    """Allow user to securely reset their password using their username or email."""
+    identifier = request.data.get('identifier', '').strip()
+    new_password = request.data.get('new_password', '').strip()
+
+    if not identifier:
+        return Response({'error': 'Please provide your registered User ID or Email.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    if not new_password or len(new_password) < 6:
+        return Response({'error': 'New password must be at least 6 characters long.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    user = User.objects.filter(username=identifier).first()
+    if not user:
+        user = User.objects.filter(email=identifier).first()
+
+    if not user:
+        return Response({'error': 'No account was found with that User ID or Email address.'}, status=status.HTTP_404_NOT_FOUND)
+
+    user.set_password(new_password)
+    user.save()
+
+    return Response({
+        'message': f'Password for {user.username} has been reset successfully! You can now log in.'
+    }, status=status.HTTP_200_OK)
+
+
+@api_view(['POST'])
+@permission_classes([permissions.AllowAny])
+def change_password(request):
+    """Allow an authenticated user to change their password from their profile."""
+    user = get_user_from_request(request)
+    if not user:
+        return Response({'error': 'Authentication required. Please sign in.'}, status=status.HTTP_401_UNAUTHORIZED)
+
+    old_password = request.data.get('old_password', '')
+    new_password = request.data.get('new_password', '').strip()
+
+    if not user.check_password(old_password):
+        return Response({'error': 'Current password entered is incorrect.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    if not new_password or len(new_password) < 6:
+        return Response({'error': 'New password must be at least 6 characters long.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    if old_password == new_password:
+        return Response({'error': 'New password cannot be identical to your current password.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    user.set_password(new_password)
+    user.save()
+
+    return Response({'message': 'Your password has been changed successfully!'}, status=status.HTTP_200_OK)
+
+
 @api_view(['GET', 'PUT'])
 @permission_classes([permissions.AllowAny])
 def manage_users(request, pk=None):

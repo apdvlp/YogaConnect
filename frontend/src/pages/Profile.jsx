@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { authService } from '../services/api';
-import { CheckCircle2, Upload, X } from 'lucide-react';
+import { CheckCircle2, Upload, X, KeyRound, ShieldCheck, AlertCircle } from 'lucide-react';
 import defaultAvatar from '../assets/default-avatar.png';
 
 export default function Profile() {
@@ -17,6 +17,13 @@ export default function Profile() {
 
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
+
+  // Password Change State
+  const [oldPassword, setOldPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [pwdLoading, setPwdLoading] = useState(false);
+  const [pwdMsg, setPwdMsg] = useState(null);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -45,6 +52,40 @@ export default function Profile() {
       setMessage('Failed to save profile updates.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handlePasswordChange = async (e) => {
+    e.preventDefault();
+    setPwdMsg(null);
+
+    if (newPassword !== confirmPassword) {
+      setPwdMsg({ type: 'error', text: 'New password and confirmation do not match.' });
+      return;
+    }
+    if (newPassword.length < 6) {
+      setPwdMsg({ type: 'error', text: 'New password must be at least 6 characters long.' });
+      return;
+    }
+
+    setPwdLoading(true);
+    try {
+      const res = await authService.changePassword({
+        old_password: oldPassword,
+        new_password: newPassword
+      });
+      setPwdMsg({ type: 'success', text: res.message || 'Password updated successfully!' });
+      setOldPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+    } catch (err) {
+      console.error(err);
+      setPwdMsg({
+        type: 'error',
+        text: err.response?.data?.error || 'Failed to update password. Please check your current password.'
+      });
+    } finally {
+      setPwdLoading(false);
     }
   };
 
@@ -174,6 +215,78 @@ export default function Profile() {
             className="w-full py-2.5 bg-[#3d5a48] hover:bg-[#2d4335] text-white rounded-xl text-xs font-semibold transition shadow-xs cursor-pointer disabled:opacity-50"
           >
             {saving ? 'Saving...' : 'Save Profile Changes'}
+          </button>
+        </form>
+      </div>
+
+      {/* Security & Password Reset Section */}
+      <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#e2ece5] shadow-xs space-y-5">
+        <div className="flex items-center gap-3 border-b border-[#e2ece5] pb-4">
+          <div className="p-2.5 rounded-xl bg-[#eef4f0] text-[#3d5a48]">
+            <KeyRound className="w-5 h-5" />
+          </div>
+          <div>
+            <h2 className="text-lg font-serif font-bold text-[#2d4335]">Security & Change Password</h2>
+            <p className="text-xs text-gray-500">Update your account password to keep your profile secure.</p>
+          </div>
+        </div>
+
+        {pwdMsg && (
+          <div className={`p-3.5 rounded-2xl text-xs flex items-center gap-2 font-medium ${
+            pwdMsg.type === 'success'
+              ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+              : 'bg-rose-50 text-rose-700 border border-rose-200'
+          }`}>
+            {pwdMsg.type === 'success' ? <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" /> : <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />}
+            {pwdMsg.text}
+          </div>
+        )}
+
+        <form onSubmit={handlePasswordChange} className="space-y-4">
+          <div>
+            <label className="block text-xs font-medium text-gray-700 mb-1">Current Password *</label>
+            <input
+              type="password"
+              required
+              placeholder="Enter your current password"
+              value={oldPassword}
+              onChange={(e) => setOldPassword(e.target.value)}
+              className="w-full px-3.5 py-2.5 bg-[#fbfdfb] border border-[#d8e4dc] rounded-xl text-xs text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#3d5a48]"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-medium text-gray-700 mb-1">New Password (min 6 chars) *</label>
+              <input
+                type="password"
+                required
+                placeholder="Enter new password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                className="w-full px-3.5 py-2.5 bg-[#fbfdfb] border border-[#d8e4dc] rounded-xl text-xs text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#3d5a48]"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-gray-700 mb-1">Confirm New Password *</label>
+              <input
+                type="password"
+                required
+                placeholder="Re-enter new password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                className="w-full px-3.5 py-2.5 bg-[#fbfdfb] border border-[#d8e4dc] rounded-xl text-xs text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#3d5a48]"
+              />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={pwdLoading}
+            className="w-full py-2.5 bg-[#3d5a48] hover:bg-[#2d4335] text-white rounded-xl text-xs font-semibold transition shadow-xs cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
+          >
+            <ShieldCheck className="w-4 h-4 text-[#e2c08d]" />
+            {pwdLoading ? 'Updating Password...' : 'Update Password Securely'}
           </button>
         </form>
       </div>

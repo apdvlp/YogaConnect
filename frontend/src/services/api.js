@@ -2,11 +2,20 @@ import axios from 'axios';
 
 // Dynamically use environment variable VITE_API_BASE_URL in production,
 // with graceful fallback for local development.
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL
-  ? import.meta.env.VITE_API_BASE_URL
-  : (typeof window !== 'undefined'
-      ? `http://${window.location.hostname}:8000/api`
-      : 'http://127.0.0.1:8000/api');
+const getApiBaseUrl = () => {
+  if (import.meta.env.VITE_API_BASE_URL) {
+    return import.meta.env.VITE_API_BASE_URL;
+  }
+  if (typeof window !== 'undefined') {
+    if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+      return `http://${window.location.hostname}:8000/api`;
+    }
+    return 'https://yogaconnect-api-840510906140.asia-south1.run.app/api';
+  }
+  return 'http://127.0.0.1:8000/api';
+};
+
+const API_BASE_URL = getApiBaseUrl();
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -39,6 +48,14 @@ export const authService = {
   },
   updateProfile: async (data) => {
     const response = await api.put('/auth/me/', data);
+    return response.data;
+  },
+  changePassword: async (passwords) => {
+    const response = await api.post('/auth/change-password/', passwords);
+    return response.data;
+  },
+  resetPassword: async (resetData) => {
+    const response = await api.post('/auth/reset-password/', resetData);
     return response.data;
   },
 };

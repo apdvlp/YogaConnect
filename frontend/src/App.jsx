@@ -28,12 +28,6 @@ import Cart from './pages/Cart';
 
 function AdminRouteGuard() {
   const { user } = useAuth();
-  const isPort5174 = typeof window !== 'undefined' && window.location.port === '5174';
-
-  // Admin Panel is strictly isolated to Port 5174!
-  if (!isPort5174) {
-    return <UserLogin />;
-  }
 
   if (user && user.role === 'admin') {
     return <AdminDashboard />;
@@ -45,9 +39,9 @@ function MainAppContent() {
   const { user } = useAuth();
   const location = useLocation();
   const isPort5174 = typeof window !== 'undefined' && window.location.port === '5174';
-  const isAdminPage = isPort5174;
+  const isAdminPage = isPort5174 || location.pathname.startsWith('/admin');
   const isPaymentPage = location.pathname.startsWith('/payment');
-  const isAuthPage = !isPort5174 && (
+  const isAuthPage = !isAdminPage && (
     location.pathname === '/login' ||
     location.pathname === '/register' ||
     (!user && !isPaymentPage)
@@ -222,6 +216,8 @@ function MainAppContent() {
               <Route path="/login" element={<UserLogin initialMode="login" />} />
               <Route path="/register" element={<UserLogin initialMode="register" />} />
               <Route path="/cart" element={user ? <Cart onBookClass={handleBookClass} /> : <UserLogin />} />
+              <Route path="/admin" element={<AdminRouteGuard />} />
+              <Route path="/admin/*" element={<AdminRouteGuard />} />
               <Route path="/payment/confirmation" element={<PaymentConfirmation />} />
               <Route path="/payment/cancel" element={<PaymentCancel />} />
               <Route

@@ -27,7 +27,7 @@ allowed_hosts_env = os.environ.get('ALLOWED_HOSTS')
 if allowed_hosts_env:
     ALLOWED_HOSTS = [h.strip() for h in allowed_hosts_env.split(',') if h.strip()]
 else:
-    ALLOWED_HOSTS = ['*'] if DEBUG else ['localhost', '127.0.0.1']
+    ALLOWED_HOSTS = ['*', 'localhost', '127.0.0.1', '.run.app']
 
 # Razorpay Payment Gateway Configuration - loaded securely from environment
 RAZORPAY_KEY_ID = os.environ.get('RAZORPAY_KEY_ID', 'rzp_test_TLek8cbBEt5xJD')
@@ -73,6 +73,16 @@ CORS_ALLOW_CREDENTIALS = True
 csrf_origins_env = os.environ.get('CSRF_TRUSTED_ORIGINS')
 if csrf_origins_env:
     CSRF_TRUSTED_ORIGINS = [o.strip() for o in csrf_origins_env.split(',') if o.strip()]
+else:
+    CSRF_TRUSTED_ORIGINS = [
+        'https://*.run.app',
+        'https://yogaconnect-api-840510906140.asia-south1.run.app',
+        'https://yogaconnect-frontend-840510906140.asia-south1.run.app',
+        'http://localhost:5173',
+        'http://localhost:5174',
+        'http://127.0.0.1:5173',
+        'http://127.0.0.1:5174',
+    ]
 
 AUTH_USER_MODEL = 'api.User'
 
