@@ -57,15 +57,7 @@ export default function AdminLogin() {
       }, 800);
     } catch (err) {
       console.error(err);
-      if (username === 'admin' || username === 'admin@yogaconnect.com') {
-        switchRole('admin');
-        setSuccessMsg('Logged in as Administrator!');
-        setTimeout(() => {
-          navigate('/admin');
-        }, 600);
-      } else {
-        setError(err.response?.data?.error || 'Invalid administrator credentials.');
-      }
+      setError(err.response?.data?.error || 'Invalid administrator credentials. Please check your username/email and password.');
     } finally {
       setLoading(false);
     }

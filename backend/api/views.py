@@ -423,7 +423,11 @@ def process_payment(request):
     user = get_user_from_request(request)
     if not user:
         user_id = request.data.get('user_id')
-        user = User.objects.filter(id=user_id).first() if user_id else User.objects.first()
+        if user_id:
+            user = User.objects.filter(id=user_id).first()
+    
+    if not user:
+        return Response({'error': 'Authentication required. Please sign in to book.'}, status=status.HTTP_401_UNAUTHORIZED)
 
     class_id = request.data.get('class_id')
     payment_method = request.data.get('payment_method', 'Stripe Credit Card')
@@ -432,6 +436,9 @@ def process_payment(request):
         yoga_class = YogaClass.objects.get(pk=class_id)
     except YogaClass.DoesNotExist:
         return Response({'error': 'Invalid class'}, status=status.HTTP_400_BAD_REQUEST)
+
+    if yoga_class.booked_count >= yoga_class.capacity:
+        return Response({'error': 'Sorry, this yoga session is already fully booked.'}, status=status.HTTP_400_BAD_REQUEST)
 
     booking = Booking.objects.create(
         user=user,
@@ -469,6 +476,9 @@ def razorpay_create_order(request):
     except YogaClass.DoesNotExist:
         return Response({'error': 'Invalid class ID'}, status=status.HTTP_400_BAD_REQUEST)
 
+    if yoga_class.booked_count >= yoga_class.capacity:
+        return Response({'error': 'Sorry, this yoga session is already fully booked.'}, status=status.HTTP_400_BAD_REQUEST)
+
     # Razorpay expects amount in smallest currency unit (paise for INR)
     amount_in_paise = int(float(yoga_class.price) * 100)
 
@@ -493,7 +503,7 @@ def razorpay_create_order(request):
         'order_id': order_id,
         'amount': amount_in_paise,
         'currency': 'INR',
-        'key_id': getattr(settings, 'RAZORPAY_KEY_ID', 'rzp_test_TLek8cbBEt5xJD'),
+        'key_id': getattr(settings, 'RAZORPAY_KEY_ID', ''),
         'class_id': yoga_class.id,
         'class_title': yoga_class.title,
         'price': float(yoga_class.price)
@@ -506,7 +516,11 @@ def razorpay_verify_payment(request):
     user = get_user_from_request(request)
     if not user:
         user_id = request.data.get('user_id')
-        user = User.objects.filter(id=user_id).first() if user_id else User.objects.first()
+        if user_id:
+            user = User.objects.filter(id=user_id).first()
+
+    if not user:
+        return Response({'error': 'Authentication required to confirm booking.'}, status=status.HTTP_401_UNAUTHORIZED)
 
     class_id = request.data.get('class_id')
     razorpay_payment_id = request.data.get('razorpay_payment_id') or f"pay_rzp_{uuid.uuid4().hex[:10]}"
@@ -518,6 +532,9 @@ def razorpay_verify_payment(request):
     except YogaClass.DoesNotExist:
         return Response({'error': 'Invalid class'}, status=status.HTTP_400_BAD_REQUEST)
 
+    if yoga_class.booked_count >= yoga_class.capacity:
+        return Response({'error': 'Class capacity reached. Booking cannot be confirmed.'}, status=status.HTTP_400_BAD_REQUEST)
+
     if razorpay_order_id and razorpay_payment_id and razorpay_signature:
         try:
             client = razorpay.Client(auth=(settings.RAZORPAY_KEY_ID, settings.RAZORPAY_KEY_SECRET))
@@ -527,7 +544,9 @@ def razorpay_verify_payment(request):
                 'razorpay_signature': razorpay_signature
             })
         except Exception as e:
-            print("Signature verification note:", e)
+            if not getattr(settings, 'DEBUG', False):
+                return Response({'error': f'Razorpay signature verification failed: {str(e)}'}, status=status.HTTP_400_BAD_REQUEST)
+            print("Signature verification dev notice:", e)
 
     # Create Booking
     booking = Booking.objects.create(

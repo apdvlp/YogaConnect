@@ -1,8 +1,12 @@
 import axios from 'axios';
 
-const API_BASE_URL = typeof window !== 'undefined'
-  ? `http://${window.location.hostname}:8000/api`
-  : 'http://127.0.0.1:8000/api';
+// Dynamically use environment variable VITE_API_BASE_URL in production,
+// with graceful fallback for local development.
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL
+  ? import.meta.env.VITE_API_BASE_URL
+  : (typeof window !== 'undefined'
+      ? `http://${window.location.hostname}:8000/api`
+      : 'http://127.0.0.1:8000/api');
 
 const api = axios.create({
   baseURL: API_BASE_URL,

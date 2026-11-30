@@ -25,15 +25,19 @@ export default function BookingModal({ yogaClass, onClose, onBookingSuccess }) {
   const { removeFromCart } = useCart();
   const navigate = useNavigate();
   const [paymentMethod, setPaymentMethod] = useState('Razorpay Gateway');
-  const [cardNumber, setCardNumber] = useState('4242 •••• •••• 4242');
-  const [cardExpiry, setCardExpiry] = useState('12/28');
-  const [cardCvc, setCardCvc] = useState('888');
+  const [cardNumber, setCardNumber] = useState('');
+  const [cardExpiry, setCardExpiry] = useState('');
+  const [cardCvc, setCardCvc] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [receipt, setReceipt] = useState(null);
   const [showEmailReceipt, setShowEmailReceipt] = useState(false);
 
   if (!yogaClass) return null;
+
+  const currentUserName = user
+    ? `${user.first_name || ''} ${user.last_name || ''}`.trim() || user.username
+    : 'Valued Student';
 
   if (showEmailReceipt && receipt) {
     return (
@@ -42,11 +46,11 @@ export default function BookingModal({ yogaClass, onClose, onBookingSuccess }) {
         data={{
           ...receipt,
           user_email: user?.email || 'student@yogaconnect.com',
-          user_name: user ? `${user.first_name} ${user.last_name}` : 'Emma Watson',
+          user_name: currentUserName,
           class_title: yogaClass.title,
           amount: yogaClass.price,
           date_time: yogaClass.date_time,
-          transaction_id: receipt.payment?.transaction_id || 'TXN-YOGA98214',
+          transaction_id: receipt.payment?.transaction_id || 'TXN-PENDING',
           payment_method: paymentMethod
         }}
         onClose={() => {
@@ -71,13 +75,13 @@ export default function BookingModal({ yogaClass, onClose, onBookingSuccess }) {
 
         if (sdkLoaded && window.Razorpay) {
           const options = {
-            key: orderData.key_id || 'rzp_test_TLek8cbBEt5xJD',
+            key: orderData.key_id || import.meta.env.VITE_RAZORPAY_KEY_ID || '',
             amount: orderData.amount,
             currency: orderData.currency || 'INR',
             name: 'YogaConnect Sanctuary',
             description: `Session: ${yogaClass.title}`,
-            image: yogaClass.image_url || 'https://images.unsplash.com/photo-1506126613408-eca07ce68773?w=100',
-            order_id: orderData.order_id.startsWith('order_rzp_') ? undefined : orderData.order_id,
+            image: yogaClass.image_url || undefined,
+            order_id: orderData.order_id && !orderData.order_id.startsWith('order_rzp_') ? orderData.order_id : undefined,
             handler: async function (response) {
               setLoading(true);
               try {
@@ -85,7 +89,7 @@ export default function BookingModal({ yogaClass, onClose, onBookingSuccess }) {
                   class_id: yogaClass.id,
                   user_id: user?.id,
                   razorpay_order_id: response.razorpay_order_id || orderData.order_id,
-                  razorpay_payment_id: response.razorpay_payment_id || `pay_rzp_${Math.random().toString(36).substring(2, 10).toUpperCase()}`,
+                  razorpay_payment_id: response.razorpay_payment_id || '',
                   razorpay_signature: response.razorpay_signature || ''
                 });
 
@@ -103,15 +107,15 @@ export default function BookingModal({ yogaClass, onClose, onBookingSuccess }) {
                 if (onBookingSuccess) onBookingSuccess(verification.booking);
               } catch (err) {
                 console.error(err);
-                setError('Razorpay payment verification failed.');
+                setError(err.response?.data?.error || 'Razorpay payment verification failed.');
               } finally {
                 setLoading(false);
               }
             },
             prefill: {
-              name: user ? `${user.first_name} ${user.last_name}` : 'Emma Watson',
-              email: user?.email || 'student@yogaconnect.com',
-              contact: user?.phone || '+919876543210',
+              name: currentUserName,
+              email: user?.email || '',
+              contact: user?.phone || '',
             },
             theme: {
               color: '#3d5a48',
@@ -128,25 +132,7 @@ export default function BookingModal({ yogaClass, onClose, onBookingSuccess }) {
           const rzp = new window.Razorpay(options);
           rzp.open();
         } else {
-          // Direct verification fallback if popups blocked
-          const verification = await paymentsService.razorpayVerifyPayment({
-            class_id: yogaClass.id,
-            user_id: user?.id,
-            razorpay_order_id: orderData.order_id,
-            razorpay_payment_id: `pay_rzp_${Math.random().toString(36).substring(2, 10).toUpperCase()}`
-          });
-
-          setReceipt({
-            booking: verification.booking,
-            payment: verification.payment,
-            razorpay_details: {
-              order_id: verification.razorpay_order_id,
-              payment_id: verification.razorpay_payment_id
-            }
-          });
-          removeFromCart(yogaClass.id);
-
-          if (onBookingSuccess) onBookingSuccess(verification.booking);
+          setError('Unable to initialize Razorpay checkout. Please check internet connection or disable popup blockers.');
           setLoading(false);
         }
       } else {
