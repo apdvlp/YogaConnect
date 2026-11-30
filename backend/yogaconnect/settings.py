@@ -96,10 +96,24 @@ TEMPLATES = [
 WSGI_APPLICATION = 'yogaconnect.wsgi.application'
 
 # Database Configuration:
-# Uses DATABASE_URL (Cloud SQL PostgreSQL / MySQL / CockroachDB) if provided.
-# Falls back seamlessly to local SQLite if DATABASE_URL is not set.
-DATABASE_URL = os.environ.get('DATABASE_URL')
-if DATABASE_URL:
+# Supports MySQL (Google Cloud SQL MySQL or local MySQL), DATABASE_URL, or SQLite fallback.
+MYSQL_DB = os.environ.get('MYSQL_DATABASE') or os.environ.get('DB_NAME')
+if MYSQL_DB:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.mysql',
+            'NAME': MYSQL_DB,
+            'USER': os.environ.get('MYSQL_USER') or os.environ.get('DB_USER', 'root'),
+            'PASSWORD': os.environ.get('MYSQL_PASSWORD') or os.environ.get('DB_PASSWORD', ''),
+            'HOST': os.environ.get('MYSQL_HOST') or os.environ.get('DB_HOST', '127.0.0.1'),
+            'PORT': os.environ.get('MYSQL_PORT') or os.environ.get('DB_PORT', '3306'),
+            'OPTIONS': {
+                'charset': 'utf8mb4',
+            }
+        }
+    }
+elif os.environ.get('DATABASE_URL'):
+    DATABASE_URL = os.environ.get('DATABASE_URL')
     DATABASES = {
         'default': dj_database_url.config(
             default=DATABASE_URL,
