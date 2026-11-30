@@ -31,5 +31,5 @@ RUN python manage.py collectstatic --noinput || true
 # Cloud Run defaults to listening on port 8080
 EXPOSE 8080
 
-# Start Gunicorn WSGI server with concurrency suited for Cloud Run
-CMD exec gunicorn --bind 0.0.0.0:${PORT} --workers 2 --threads 4 --timeout 120 yogaconnect.wsgi:application
+# Run migrations automatically at container start to ensure all DB tables exist, then launch Gunicorn
+CMD sh -c "python manage.py migrate --noinput && exec gunicorn --bind 0.0.0.0:${PORT} --workers 2 --threads 4 --timeout 120 yogaconnect.wsgi:application"

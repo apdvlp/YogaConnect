@@ -6,8 +6,6 @@ __pycache__
 env/
 venv/
 .venv/
-db.sqlite3
-db.sqlite3-journal
 .git
 .gitignore
 .env

@@ -80,7 +80,7 @@ export default function UserLogin({ initialMode = 'login' }) {
 
     try {
       const regData = {
-        username: email.split('@')[0] + Math.floor(Math.random() * 1000),
+        username: (username || '').trim() || (email.split('@')[0] + Math.floor(Math.random() * 1000)),
         first_name: firstName,
         last_name: lastName,
         email,
@@ -97,7 +97,24 @@ export default function UserLogin({ initialMode = 'login' }) {
       }, 1000);
     } catch (err) {
       console.error(err);
-      setError(err.response?.data?.error || 'Registration failed. Please try again.');
+      let errMsg = 'Registration failed. Please try again.';
+      if (err.response?.data) {
+        if (typeof err.response.data === 'string') {
+          errMsg = err.response.data;
+        } else if (err.response.data.error) {
+          errMsg = err.response.data.error;
+        } else {
+          // Extract specific DRF validation messages (e.g. username taken, password too short)
+          const errors = Object.entries(err.response.data)
+            .map(([field, msgs]) => {
+              const msgText = Array.isArray(msgs) ? msgs.join(', ') : msgs;
+              return `${field === 'username' ? 'Username' : field === 'password' ? 'Password' : field}: ${msgText}`;
+            })
+            .join(' | ');
+          if (errors) errMsg = errors;
+        }
+      }
+      setError(errMsg);
     } finally {
       setLoading(false);
     }

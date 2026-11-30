@@ -16,7 +16,7 @@ class RegisterSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ['id', 'username', 'email', 'password', 'first_name', 'last_name', 'role', 'phone', 'bio']
+        fields = ['id', 'username', 'email', 'password', 'first_name', 'last_name', 'role', 'phone', 'bio', 'avatar_url']
 
     def create(self, validated_data):
         user = User.objects.create_user(
@@ -27,7 +27,8 @@ class RegisterSerializer(serializers.ModelSerializer):
             last_name=validated_data.get('last_name', ''),
             role=validated_data.get('role', 'student'),
             phone=validated_data.get('phone', ''),
-            bio=validated_data.get('bio', '')
+            bio=validated_data.get('bio', ''),
+            avatar_url=validated_data.get('avatar_url', '')
         )
         if user.role == 'instructor':
             Instructor.objects.get_or_create(
